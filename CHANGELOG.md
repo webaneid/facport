@@ -1,3 +1,9 @@
+## <small>2.54.2 (2026-11-28)</small>
+
+* chore: rilis pesan ukuran file import ([a7c1e8c](https://github.com/webaneid/facport/commit/a7c1e8c))
+* fix(web): pesan jelas saat file Excel import melebihi 10MB ([65f36c2](https://github.com/webaneid/facport/commit/65f36c2))
+* docs: v2.54.1 live + catatan batch Batal Import macet ([761d252](https://github.com/webaneid/facport/commit/761d252))
+
 ## <small>2.54.1 (2026-11-26)</small>
 
 * chore: rilis Jumlah Bayar/Payment baris lanjutan (SR & PP) ([38a8b48](https://github.com/webaneid/facport/commit/38a8b48))
