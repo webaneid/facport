@@ -160,6 +160,15 @@ Host header, § `architecture-domain-routing.md`), `api.<domain-baru>`
 TANPA header `Upgrade`/`Connection` — bukan WebSocket, pola persis
 `storage-forbis`).
 
+**WAJIB untuk `api.<domain-baru>`:** tambahkan `client_max_body_size 15m;` di dalam
+blok `server`-nya. Default nginx cuma 1 MB, jadi upload Excel (aplikasi mengizinkan
+sampai 10 MB) ditolak dengan 413 sebelum sampai ke API. Setelah Certbot (Langkah 9),
+pastikan baris itu ada di blok `server` yang melayani 443:
+```bash
+sudo sed -i '/server_name api\.<domain-baru>/a client_max_body_size 15m;' /etc/nginx/sites-available/api.<domain-baru>
+sudo nginx -t && sudo systemctl reload nginx
+```
+
 Aktifkan semua:
 ```bash
 sudo ln -s /etc/nginx/sites-available/app.<domain-baru> /etc/nginx/sites-enabled/
