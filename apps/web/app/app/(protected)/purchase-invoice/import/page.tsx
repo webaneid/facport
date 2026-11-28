@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { excelUploadSchema, type ExcelUploadValues } from "@/lib/excel-upload-schema";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { FileDropzone } from "@/components/ui/file-dropzone";
@@ -169,10 +169,7 @@ const ACCURATE_FIELDS = [
   { value: "itemPurchaseRequisitionNo", label: "No. Purchase Requisition (per barang, prioritas terendah)" },
 ] as const;
 
-const uploadSchema = z.object({
-  file: z.custom<File | undefined>().refine((file) => file instanceof File, "Pilih 1 file Excel (.xlsx) dulu"),
-});
-type UploadValues = z.infer<typeof uploadSchema>;
+type UploadValues = ExcelUploadValues;
 
 type UploadResult = {
   batchId: string;
@@ -193,7 +190,7 @@ export default function PurchaseInvoiceImportPage() {
     control: uploadControl,
     handleSubmit: handleUploadSubmit,
     formState: { isSubmitting: uploading, errors: uploadErrors },
-  } = useForm<UploadValues>({ resolver: zodResolver(uploadSchema) });
+  } = useForm<UploadValues>({ resolver: zodResolver(excelUploadSchema) });
 
   const {
     control: mappingControl,

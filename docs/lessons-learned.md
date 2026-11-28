@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-11-29 — Upload Excel di atas 1 MB ditolak nginx, tampil sebagai "cek format file"
+- **Gejala:** client tidak bisa upload Purchase Payment 1,2 MB; pesan "Upload gagal, cek format file." padahal filenya sah.
+- **Akar masalah:** nginx produksi untuk `api.` tidak mengatur `client_max_body_size` (default 1 MB), sedangkan aplikasi mengizinkan 10 MB. Balasan 413 nginx tidak membawa kode galat, jadi halaman jatuh ke pesan generik.
+- **Perbaikan:** `client_max_body_size 15m;` di server (terbukti: dummy 9 MB sampai ke aplikasi, 16 MB ditolak); ukuran file dicek di browser lewat `apps/web/lib/excel-upload-schema.ts`; langkah ditambahkan ke `deployment-new-domain-onboarding.md`.
+- **Pencegahan:** setiap batas ukuran di aplikasi harus dicocokkan dengan batas proxy, dan diuji ke produksi dengan file dummy sebesar batas itu.
+
 ## 2026-11-10 — Fase 216 Tim Internal: temuan audit keamanan yang ditunda
 **Konteks:** ubah tingkat staf (atomik) dan reset kata sandi (`routes/admin/staff.route.ts`). Audit `security-auditor`: 0 Critical/High/Medium, 4 Low, 4 Info; LOW-1 (reset tidak atomik) dan LOW-3 (batas laju) diperbaiki.
 **Ditunda (Low):** (1) deadlock langka antar dua Super Admin yang saling menurunkan bersamaan: jalur demosi mengunci target lalu semua Super Admin aktif, jalur nonaktifkan (`lib/account-status.ts`) mengunci urutan lain; hasilnya 500 yang bisa diulang, bukan korupsi (penjaga Super Admin terakhir tetap benar). Perbaikan bila perlu: satu query kunci terurut atau petakan SQLSTATE 40P01 ke 409. (2) cache cookie sesi 5 menit: sesi yang dicabut masih lolos `getSession` sebentar; hak akses dibaca dari DB tiap permintaan.
