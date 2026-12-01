@@ -26,6 +26,7 @@ mock.module("@/lib/use-accurate-gate-navigation", () => ({
   useAccurateGateNavigation: () => ({ pathname, search: searchParams, refresh: routerRefresh, replace: routerReplace }),
 }));
 mock.module("@/lib/api-client", () => ({
+  apiBaseUrl: "", // mock bocor lintas file tes: ekspor harus lengkap
   api: {
     accurate: {
       connect: { post: connectPost },
