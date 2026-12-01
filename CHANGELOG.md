@@ -1,3 +1,11 @@
+## <small>2.54.3 (2026-12-01)</small>
+
+* chore: rilis data kerja per Data Usaha (Fase 227) ([6cd5e5f](https://github.com/webaneid/facport/commit/6cd5e5f))
+* chore: rilis data kerja per Data Usaha (Fase 227) - perbaikan gerbang tes ([a2be170](https://github.com/webaneid/facport/commit/a2be170))
+* test(web): lengkapi mock api-client (apiBaseUrl) agar gerbang rilis tidak gagal acak ([ead05cd](https://github.com/webaneid/facport/commit/ead05cd))
+* fix: data kerja disaring per Data Usaha, bukan per langganan (Fase 227) ([c10210f](https://github.com/webaneid/facport/commit/c10210f))
+* docs: v2.54.2 live + penutupan kasus upload file besar ([b3719c8](https://github.com/webaneid/facport/commit/b3719c8))
+
 ## <small>2.54.2 (2026-11-28)</small>
 
 * chore: rilis pesan ukuran file import ([a7c1e8c](https://github.com/webaneid/facport/commit/a7c1e8c))
