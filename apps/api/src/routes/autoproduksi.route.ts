@@ -90,11 +90,11 @@ async function validateFormulaUnits(
   };
 }
 
-async function loadFormulaWithItems(formulaId: string, subscriptionId: string) {
+async function loadFormulaWithItems(formulaId: string, dataUsahaId: string) {
   const [formula] = await db
     .select()
     .from(autoproduksiFormulas)
-    .where(and(eq(autoproduksiFormulas.id, formulaId), eq(autoproduksiFormulas.subscriptionId, subscriptionId)));
+    .where(and(eq(autoproduksiFormulas.id, formulaId), eq(autoproduksiFormulas.dataUsahaId, dataUsahaId)));
   if (!formula) return null;
   const items = await db
     .select()
@@ -113,14 +113,14 @@ export const autoproduksiRoute = new Elysia()
       const formulas = await db
         .select()
         .from(autoproduksiFormulas)
-        .where(eq(autoproduksiFormulas.subscriptionId, subscription.id))
+        .where(eq(autoproduksiFormulas.dataUsahaId, subscription.dataUsahaId))
         .orderBy(desc(autoproduksiFormulas.createdAt));
       return { formulas: formulas.map(withFormulaCode) };
     },
     { permission: "import.create", moduleAccess: "autoproduksi_production" },
   )
   // § Fase 193 — Export Excel (format = template Import Formula + Status + No. Formula). Default hanya Formula AKTIF; `includeInactive=true` menyertakan nonaktif
-  // (Status "Nonaktif" ikut diekspor & dibaca Import). Selalu terbatas pada subscription pemanggil. Rute statis, tidak bentrok dengan `/formulas/:id`.
+  // (Status "Nonaktif" ikut diekspor & dibaca Import). Selalu terbatas pada Data Usaha pemanggil (§ Fase 227). Rute statis, tidak bentrok dengan `/formulas/:id`.
   .get(
     "/autoproduksi/formulas/export",
     async ({ subscription, query }) => {
@@ -128,7 +128,7 @@ export const autoproduksiRoute = new Elysia()
       const formulas = await db
         .select()
         .from(autoproduksiFormulas)
-        .where(and(eq(autoproduksiFormulas.subscriptionId, subscription.id), includeInactive ? undefined : eq(autoproduksiFormulas.isActive, true)));
+        .where(and(eq(autoproduksiFormulas.dataUsahaId, subscription.dataUsahaId), includeInactive ? undefined : eq(autoproduksiFormulas.isActive, true)));
       const items = formulas.length === 0 ? [] : await db.select().from(autoproduksiFormulaItems).where(inArray(autoproduksiFormulaItems.formulaId, formulas.map((f) => f.id)));
       const buffer = generateFormulaExportBuffer(formulas.map((f) => ({ ...f, items: items.filter((i) => i.formulaId === f.id) })));
       return new Response(new Uint8Array(buffer), {
@@ -148,7 +148,7 @@ export const autoproduksiRoute = new Elysia()
   .get(
     "/autoproduksi/formulas/:id",
     async ({ params, subscription, set }) => {
-      const result = await loadFormulaWithItems(params.id, subscription.id);
+      const result = await loadFormulaWithItems(params.id, subscription.dataUsahaId);
       if (!result) {
         set.status = 404;
         return { code: "FORMULA_NOT_FOUND" };
@@ -213,7 +213,7 @@ export const autoproduksiRoute = new Elysia()
   .put(
     "/autoproduksi/formulas/:id",
     async ({ params, body: rawBody, subscription, set }) => {
-      const existing = await loadFormulaWithItems(params.id, subscription.id);
+      const existing = await loadFormulaWithItems(params.id, subscription.dataUsahaId);
       if (!existing) {
         set.status = 404;
         return { code: "FORMULA_NOT_FOUND" };
@@ -283,7 +283,7 @@ export const autoproduksiRoute = new Elysia()
   .patch(
     "/autoproduksi/formulas/:id/active",
     async ({ params, body, subscription, set }) => {
-      const existing = await loadFormulaWithItems(params.id, subscription.id);
+      const existing = await loadFormulaWithItems(params.id, subscription.dataUsahaId);
       if (!existing) {
         set.status = 404;
         return { code: "FORMULA_NOT_FOUND" };
@@ -305,7 +305,7 @@ export const autoproduksiRoute = new Elysia()
   .delete(
     "/autoproduksi/formulas/:id",
     async ({ params, subscription, set }) => {
-      const existing = await loadFormulaWithItems(params.id, subscription.id);
+      const existing = await loadFormulaWithItems(params.id, subscription.dataUsahaId);
       if (!existing) {
         set.status = 404;
         return { code: "FORMULA_NOT_FOUND" };
@@ -316,7 +316,7 @@ export const autoproduksiRoute = new Elysia()
     },
     { permission: "import.create", moduleAccess: "autoproduksi_production", params: t.Object({ id: t.String({ format: "uuid" }) }) },
   )
-  // § Fase 185 — isian terakhir untuk form Input Produksi: entri terakhir MILIK USER YANG LOGIN di langganan ini (bukan dibagi antar staf). Tanggal SENGAJA tidak
+  // § Fase 185 — isian terakhir untuk form Input Produksi: entri terakhir MILIK USER YANG LOGIN di Data Usaha ini (bukan dibagi antar staf). Tanggal SENGAJA tidak
   // dikembalikan — form selalu memakai tanggal hari itu. Static path ini harus didaftarkan SEBELUM `/:id`.
   .get(
     "/autoproduksi/production-entries/last",
@@ -333,14 +333,14 @@ export const autoproduksiRoute = new Elysia()
           createdAt: autoproduksiProductionEntries.createdAt,
         })
         .from(autoproduksiProductionEntries)
-        .where(and(eq(autoproduksiProductionEntries.subscriptionId, subscription.id), eq(autoproduksiProductionEntries.userId, user.id)))
+        .where(and(eq(autoproduksiProductionEntries.dataUsahaId, subscription.dataUsahaId), eq(autoproduksiProductionEntries.userId, user.id)))
         .orderBy(desc(autoproduksiProductionEntries.createdAt))
         .limit(1);
       return { entry: entry ?? null };
     },
     { permission: "import.create", moduleAccess: "autoproduksi_production" },
   )
-  // § Fase 221 — Export Excel Riwayat Input Produksi: tanggal PRODUKSI dipilih pelanggan, rentang maks 2 hari (inklusif), ter-scope langganan.
+  // § Fase 221 — Export Excel Riwayat Input Produksi: tanggal PRODUKSI dipilih pelanggan, rentang maks 2 hari (inklusif), ter-scope Data Usaha.
   // Sinkron dengan batas baris (ditolak, bukan dipotong, bila melebihi) — alasan di `lib/autoproduksi-history-export.ts`. Static path, SEBELUM `/:id`.
   .get(
     "/autoproduksi/production-entries/export",
@@ -373,7 +373,7 @@ export const autoproduksiRoute = new Elysia()
         .innerJoin(autoproduksiFormulas, eq(autoproduksiFormulas.id, autoproduksiProductionEntries.formulaId))
         .where(
           and(
-            eq(autoproduksiProductionEntries.subscriptionId, subscription.id),
+            eq(autoproduksiProductionEntries.dataUsahaId, subscription.dataUsahaId),
             gte(autoproduksiProductionEntries.transDate, range.from),
             lte(autoproduksiProductionEntries.transDate, range.to),
           ),
@@ -399,7 +399,7 @@ export const autoproduksiRoute = new Elysia()
       query: t.Object({ from: t.String({ minLength: 1, maxLength: 10 }), to: t.String({ minLength: 1, maxLength: 10 }) }),
     },
   )
-  // § Fase 185 — status SATU entri untuk popup progres (polling). Ter-scope langganan; entri langganan lain = 404 yang sama dengan "tidak ada".
+  // § Fase 185 — status SATU entri untuk popup progres (polling). Ter-scope Data Usaha; entri Data Usaha lain = 404 yang sama dengan "tidak ada".
   .get(
     "/autoproduksi/production-entries/:id",
     async ({ params, subscription, set }) => {
@@ -411,7 +411,7 @@ export const autoproduksiRoute = new Elysia()
           accurateTransactionNumber: autoproduksiProductionEntries.accurateTransactionNumber,
         })
         .from(autoproduksiProductionEntries)
-        .where(and(eq(autoproduksiProductionEntries.id, params.id), eq(autoproduksiProductionEntries.subscriptionId, subscription.id)));
+        .where(and(eq(autoproduksiProductionEntries.id, params.id), eq(autoproduksiProductionEntries.dataUsahaId, subscription.dataUsahaId)));
       if (!entry) {
         set.status = 404;
         return { code: "ENTRY_NOT_FOUND" };
@@ -441,7 +441,7 @@ export const autoproduksiRoute = new Elysia()
         })
         .from(autoproduksiProductionEntries)
         .innerJoin(autoproduksiFormulas, eq(autoproduksiFormulas.id, autoproduksiProductionEntries.formulaId))
-        .where(eq(autoproduksiProductionEntries.subscriptionId, subscription.id))
+        .where(eq(autoproduksiProductionEntries.dataUsahaId, subscription.dataUsahaId))
         .orderBy(desc(autoproduksiProductionEntries.createdAt))
         .limit(limit)
         .offset(offset);
@@ -456,7 +456,7 @@ export const autoproduksiRoute = new Elysia()
   .post(
     "/autoproduksi/production-entries",
     async ({ body, user, subscription, set }) => {
-      const resolved = await loadFormulaWithItems(body.formulaId, subscription.id);
+      const resolved = await loadFormulaWithItems(body.formulaId, subscription.dataUsahaId);
       if (!resolved) {
         set.status = 404;
         return { code: "FORMULA_NOT_FOUND" };
@@ -476,7 +476,7 @@ export const autoproduksiRoute = new Elysia()
           warehouseName: body.warehouseName ?? null,
           rawMaterialWarehouseName: body.rawMaterialWarehouseName ?? null,
         },
-        await loadAutoproduksiDefaults(subscription.id),
+        await loadAutoproduksiDefaults(subscription.dataUsahaId),
       );
       const [entry] = await db
         .insert(autoproduksiProductionEntries)
@@ -523,7 +523,7 @@ export const autoproduksiRoute = new Elysia()
   .get(
     "/autoproduksi/defaults",
     async ({ subscription }) => ({
-      defaults: (await loadAutoproduksiDefaults(subscription.id)) ?? { branchName: null, warehouseName: null, rawMaterialWarehouseName: null },
+      defaults: (await loadAutoproduksiDefaults(subscription.dataUsahaId)) ?? { branchName: null, warehouseName: null, rawMaterialWarehouseName: null },
     }),
     { permission: "import.create", moduleAccess: "autoproduksi_production" },
   )
@@ -540,7 +540,7 @@ export const autoproduksiRoute = new Elysia()
       await db
         .insert(autoproduksiDefaults)
         .values({ dataUsahaId: subscription.dataUsahaId, subscriptionId: subscription.id, ...values })
-        .onConflictDoUpdate({ target: autoproduksiDefaults.subscriptionId, set: values });
+        .onConflictDoUpdate({ target: autoproduksiDefaults.dataUsahaId, set: { ...values, subscriptionId: subscription.id } });
       return { defaults: { branchName: values.branchName, warehouseName: values.warehouseName, rawMaterialWarehouseName: values.rawMaterialWarehouseName } };
     },
     {
@@ -563,7 +563,7 @@ export const autoproduksiRoute = new Elysia()
       const accounts = await db
         .select()
         .from(autoproduksiIntermediaryAccounts)
-        .where(eq(autoproduksiIntermediaryAccounts.subscriptionId, subscription.id))
+        .where(eq(autoproduksiIntermediaryAccounts.dataUsahaId, subscription.dataUsahaId))
         .orderBy(autoproduksiIntermediaryAccounts.accountName);
       return { accounts };
     },
@@ -575,7 +575,7 @@ export const autoproduksiRoute = new Elysia()
       const [existing] = await db
         .select({ id: autoproduksiIntermediaryAccounts.id })
         .from(autoproduksiIntermediaryAccounts)
-        .where(and(eq(autoproduksiIntermediaryAccounts.subscriptionId, subscription.id), eq(autoproduksiIntermediaryAccounts.accountNo, body.accountNo)));
+        .where(and(eq(autoproduksiIntermediaryAccounts.dataUsahaId, subscription.dataUsahaId), eq(autoproduksiIntermediaryAccounts.accountNo, body.accountNo)));
       if (existing) {
         set.status = 409;
         return { code: "ACCOUNT_NO_DUPLICATE" };
@@ -607,7 +607,7 @@ export const autoproduksiRoute = new Elysia()
       const [existing] = await db
         .select()
         .from(autoproduksiIntermediaryAccounts)
-        .where(and(eq(autoproduksiIntermediaryAccounts.id, params.id), eq(autoproduksiIntermediaryAccounts.subscriptionId, subscription.id)));
+        .where(and(eq(autoproduksiIntermediaryAccounts.id, params.id), eq(autoproduksiIntermediaryAccounts.dataUsahaId, subscription.dataUsahaId)));
       if (!existing) {
         set.status = 404;
         return { code: "ACCOUNT_NOT_FOUND" };
@@ -616,7 +616,7 @@ export const autoproduksiRoute = new Elysia()
         const [duplicate] = await db
           .select({ id: autoproduksiIntermediaryAccounts.id })
           .from(autoproduksiIntermediaryAccounts)
-          .where(and(eq(autoproduksiIntermediaryAccounts.subscriptionId, subscription.id), eq(autoproduksiIntermediaryAccounts.accountNo, body.accountNo)));
+          .where(and(eq(autoproduksiIntermediaryAccounts.dataUsahaId, subscription.dataUsahaId), eq(autoproduksiIntermediaryAccounts.accountNo, body.accountNo)));
         if (duplicate) {
           set.status = 409;
           return { code: "ACCOUNT_NO_DUPLICATE" };
@@ -645,7 +645,7 @@ export const autoproduksiRoute = new Elysia()
       const [existing] = await db
         .select({ id: autoproduksiIntermediaryAccounts.id })
         .from(autoproduksiIntermediaryAccounts)
-        .where(and(eq(autoproduksiIntermediaryAccounts.id, params.id), eq(autoproduksiIntermediaryAccounts.subscriptionId, subscription.id)));
+        .where(and(eq(autoproduksiIntermediaryAccounts.id, params.id), eq(autoproduksiIntermediaryAccounts.dataUsahaId, subscription.dataUsahaId)));
       if (!existing) {
         set.status = 404;
         return { code: "ACCOUNT_NOT_FOUND" };

@@ -13,6 +13,7 @@ import { jobCostingTemplateGuide } from "../lib/import-mapping/template-guide";
 import { JOBS } from "../lib/queue";
 import { checkTrialRowBudget } from "../lib/trial";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
+import { batchesInScope, batchInScope } from "../lib/data-scope";
 
 // § architecture-security.md §8, pola sama item-transfer-import.route.ts
 const ALLOWED_MIME = [
@@ -63,7 +64,7 @@ export const jobCostingImportRoute = new Elysia()
     async ({ subscription, query }) => {
       const limit = query.limit ?? 10;
       const offset = query.offset ?? 0;
-      const where = and(eq(importBatches.subscriptionId, subscription.id), eq(importBatches.module, "job_costing"));
+      const where = batchesInScope(subscription, "job_costing");
       const [batches, totalRows] = await Promise.all([
         db.select().from(importBatches).where(where).orderBy(desc(importBatches.createdAt)).limit(limit).offset(offset),
         db.select({ total: count() }).from(importBatches).where(where),
@@ -144,7 +145,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId/confirm",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -187,7 +188,7 @@ export const jobCostingImportRoute = new Elysia()
 
       await db
         .update(importBatches)
-        .set({ columnMapping: body.columnMapping, status: "processing" })
+        .set({ columnMapping: body.columnMapping, status: "processing", subscriptionId: subscription.id })
         .where(eq(importBatches.id, batch.id));
 
       await enqueueAccurateJob(JOBS.IMPORT_TO_ACCURATE, { batchId: batch.id });
@@ -205,7 +206,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -227,7 +228,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId/failed-rows/export",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -264,7 +265,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId/retry",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -286,7 +287,7 @@ export const jobCostingImportRoute = new Elysia()
         return budgetCheck.body;
       }
 
-      await db.update(importBatches).set({ status: "processing", completedAt: null }).where(eq(importBatches.id, batch.id));
+      await db.update(importBatches).set({ status: "processing", completedAt: null, subscriptionId: subscription.id }).where(eq(importBatches.id, batch.id));
       await enqueueAccurateJob(JOBS.IMPORT_TO_ACCURATE, { batchId: batch.id });
       return { batchId: batch.id, status: "processing" };
     },
@@ -300,7 +301,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId/rows/:rowId",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -340,7 +341,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId/rows",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -395,7 +396,7 @@ export const jobCostingImportRoute = new Elysia()
     "/job-costing/import/:batchId",
     async ({ params, user, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "job_costing"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }

@@ -2,7 +2,8 @@ import "../lib/env"; // WAJIB paling awal
 
 import { runFormulaImportJob } from "../lib/autoproduksi-formula-import";
 import { formatFormulaCode } from "../lib/formula-number";
-import { eq, ne, and, or, lt, lte, inArray, isNotNull, notInArray, sql, desc } from "drizzle-orm";
+import { eq, ne, and, or, lt, lte, inArray, isNotNull, isNull, notInArray, sql, desc } from "drizzle-orm";
+import { batchesInScope, isBatchFromOtherAccurateDb, stampBatchAccurateDb, OTHER_ACCURATE_DB_MESSAGE } from "../lib/data-scope";
 import { boss, JOBS, startQueue } from "../lib/queue";
 import { logger } from "../lib/logger";
 import { Sentry } from "../lib/sentry";
@@ -975,7 +976,8 @@ function cancelFailureReason(err: unknown): string {
 // DIGENERALISASI (bisa dari kolom "Trans No" ATAU "Bill No"), mirror
 // `findExistingAccurateSalesInvoiceId`.
 async function findExistingAccurateInvoiceId(
-  subscriptionId: string,
+  dataUsahaId: string,
+  accurateDbId: string,
   groupKey: string,
   groupColumn: string,
 ): Promise<{ id: number; batchId: string } | null> {
@@ -991,8 +993,8 @@ async function findExistingAccurateInvoiceId(
     .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
     .where(
       and(
-        eq(importBatches.subscriptionId, subscriptionId),
-        eq(importBatches.module, "purchase_invoice"),
+        batchesInScope({ dataUsahaId }, "purchase_invoice"),
+        or(isNull(importBatches.accurateDbId), eq(importBatches.accurateDbId, accurateDbId)),
         eq(importBatchRows.status, "success"),
         sql`lower(trim(${importBatchRows.rawData}->>${groupColumn})) = lower(trim(${groupKey}))`,
       ),
@@ -1247,7 +1249,8 @@ export async function tryAdoptExistingSalesInvoice(
 // "purchase_invoice" — dua modul tidak pernah saling cari faktur satu
 // sama lain, walau kebetulan nomor referensinya sama).
 async function findExistingAccurateSalesInvoiceId(
-  subscriptionId: string,
+  dataUsahaId: string,
+  accurateDbId: string,
   groupKey: string,
   groupColumn: string,
 ): Promise<{ id: number; batchId: string } | null> {
@@ -1259,8 +1262,8 @@ async function findExistingAccurateSalesInvoiceId(
     .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
     .where(
       and(
-        eq(importBatches.subscriptionId, subscriptionId),
-        eq(importBatches.module, "sales_invoice"),
+        batchesInScope({ dataUsahaId }, "sales_invoice"),
+        or(isNull(importBatches.accurateDbId), eq(importBatches.accurateDbId, accurateDbId)),
         eq(importBatchRows.status, "success"),
         sql`lower(trim(${importBatchRows.rawData}->>${groupColumn})) = lower(trim(${groupKey}))`,
       ),
@@ -2176,7 +2179,7 @@ export async function processAutoproduksiProductionImportRow(
   const matches = await db
     .select()
     .from(autoproduksiFormulas)
-    .where(and(eq(autoproduksiFormulas.subscriptionId, batch.subscriptionId), sql`lower(trim(${autoproduksiFormulas.name})) = lower(${formulaName})`));
+    .where(and(eq(autoproduksiFormulas.dataUsahaId, dataUsahaId), sql`lower(trim(${autoproduksiFormulas.name})) = lower(${formulaName})`));
   if (matches.length === 0) {
     throw new Error(`Formula "${formulaName}" tidak ditemukan — cek ejaan Nama Resep/Formula, atau buat Formula-nya dulu.`);
   }
@@ -2220,7 +2223,7 @@ export async function processAutoproduksiProductionImportRow(
     departmentName: textOrNull(departmentName),
   };
   // § diminta client 2026-10-03 — kolom Cabang/Gudang yang kosong di Excel diisi dari default Pengaturan AutoProduksi.
-  const resolvedFields = { ...entryFields, ...applyContextDefaults(entryFields, await loadAutoproduksiDefaults(batch.subscriptionId)) };
+  const resolvedFields = { ...entryFields, ...applyContextDefaults(entryFields, await loadAutoproduksiDefaults(dataUsahaId)) };
   const payload = buildProductionEntryPayload(formula, formulaItems, { producedQty, transDate: transDate!, ...resolvedFields });
 
   try {
@@ -2913,6 +2916,14 @@ async function main() {
       return;
     }
 
+    // § Fase 227 — batch yang sudah punya dokumen di database lain TIDAK boleh diteruskan ke database sekarang (pembukuan perusahaan lain; Batal Import bisa salah hapus).
+    if (!(await stampBatchAccurateDb(batch, accurateDbId))) {
+      await failAllPendingRows(batch.id, OTHER_ACCURATE_DB_MESSAGE);
+      await db.update(importBatches).set({ status: "completed_with_errors", completedAt: new Date() }).where(eq(importBatches.id, batch.id));
+      logger.error({ batchId }, "Import ditolak: database Accurate berbeda dari saat dokumen batch ini dibuat");
+      return;
+    }
+
     // § Fase 142, architecture-accurate-scope-engine.md — scope koneksi diperiksa SEBELUM buka sesi/proses
     // baris, supaya yang tampil pesan jelas (bukan 403 per baris). BUKAN `markConnectionExpired`: koneksi
     // masih hidup, hanya kurang izin — perbaikannya "perbarui izin", bukan koneksi baru yang mati.
@@ -2941,6 +2952,10 @@ async function main() {
       if (isAccurateAuthFailure(err)) await markConnectionExpired(connection);
       return;
     }
+
+    // § Fase 227 — lookup lintas-batch dibatasi Data Usaha + database Accurate yang sama; database dicatat sekali saat pertama diproses.
+    const [batchSub] = await db.select({ dataUsahaId: subscriptions.dataUsahaId }).from(subscriptions).where(eq(subscriptions.id, batch.subscriptionId));
+    const batchDataUsahaId = batchSub!.dataUsahaId; // resolveConnectionForSubscription di atas sudah memastikan langganan ada
 
     const columnMapping = (batch.columnMapping ?? {}) as Record<string, string>;
     // § Fase 211, ADR-0052 lapis 1+2 (lapis 2 = kolom kunci, § `normalizeKeyColumns`) — baris yang diproses (termasuk Retry atas baris lama yang tersimpan sebelum pembersihan ada) dibersihkan dari karakter
@@ -2983,7 +2998,7 @@ async function main() {
           // No" — lihat `groupPurchaseInvoiceRows`), mirror Fase 49 SI.
           const existing =
             group.groupKey && group.groupColumn
-              ? await findExistingAccurateInvoiceId(batch.subscriptionId, group.groupKey, group.groupColumn)
+              ? await findExistingAccurateInvoiceId(batchDataUsahaId, accurateDbId, group.groupKey, group.groupColumn)
               : null;
           const result = existing
             ? await appendToExistingPurchaseInvoice(session, existing.id, existing.batchId, batch.id, group, columnMapping)
@@ -3053,7 +3068,7 @@ async function main() {
         try {
           const existing =
             group.groupKey && group.groupColumn
-              ? await findExistingAccurateSalesInvoiceId(batch.subscriptionId, group.groupKey, group.groupColumn)
+              ? await findExistingAccurateSalesInvoiceId(batchDataUsahaId, accurateDbId, group.groupKey, group.groupColumn)
               : null;
           const result = existing
             ? await appendToExistingSalesInvoice(session, existing.id, existing.batchId, batch.id, group, columnMapping)
@@ -3805,6 +3820,15 @@ async function main() {
       return; // status batch TETAP "cancelling" — bukan ditandai gagal permanen, user bisa coba lagi
     }
 
+    // § Fase 227 — jangan pernah menghapus di database Accurate yang berbeda dari tempat dokumen dibuat (id bisa merujuk dokumen lain). Route sudah menolak; ini lapis kedua.
+    if (isBatchFromOtherAccurateDb(batch, accurateDbId)) {
+      await db.update(importBatches).set({ status: "completed_with_errors", completedAt: new Date() }).where(eq(importBatches.id, batch.id));
+      logger.error({ batchId }, "Cancel import ditolak: database Accurate berbeda dari saat import");
+      return;
+    }
+    const [cancelSub] = await db.select({ dataUsahaId: subscriptions.dataUsahaId }).from(subscriptions).where(eq(subscriptions.id, batch.subscriptionId));
+    const cancelDataUsahaId = cancelSub!.dataUsahaId;
+
     let session;
     try {
       session = await openAccurateSession(connection, accurateDbId);
@@ -3934,8 +3958,7 @@ async function main() {
         .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
         .where(
           and(
-            eq(importBatches.subscriptionId, batch.subscriptionId),
-            eq(importBatches.module, batch.module),
+            batchesInScope({ dataUsahaId: cancelDataUsahaId }, batch.module),
             eq(importBatchRows.accurateTransactionId, invoiceIdStr),
             eq(importBatchRows.status, "success"),
           ),

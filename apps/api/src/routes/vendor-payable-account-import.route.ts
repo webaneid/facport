@@ -13,6 +13,7 @@ import { vendorPayableAccountTemplateGuide } from "../lib/import-mapping/templat
 import { JOBS } from "../lib/queue";
 import { checkTrialRowBudget } from "../lib/trial";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
+import { batchesInScope, batchInScope } from "../lib/data-scope";
 
 // § architecture-security.md §8, pola sama purchase-invoice-import.route.ts
 const ALLOWED_MIME = [
@@ -65,7 +66,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     async ({ subscription, query }) => {
       const limit = query.limit ?? 10;
       const offset = query.offset ?? 0;
-      const where = and(eq(importBatches.subscriptionId, subscription.id), eq(importBatches.module, "vendor_payable_account"));
+      const where = batchesInScope(subscription, "vendor_payable_account");
       // § halaman arsip (paginated) — dashboard tetap pakai `limit` saja
       // (offset default 0, behavior TIDAK berubah buat caller lama), pola
       // sama `purchase-invoice-import.route.ts` Fase 09.
@@ -149,7 +150,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId/confirm",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -191,7 +192,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
 
       await db
         .update(importBatches)
-        .set({ columnMapping: body.columnMapping, status: "processing" })
+        .set({ columnMapping: body.columnMapping, status: "processing", subscriptionId: subscription.id })
         .where(eq(importBatches.id, batch.id));
 
       await enqueueAccurateJob(JOBS.IMPORT_TO_ACCURATE, { batchId: batch.id });
@@ -209,7 +210,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -231,7 +232,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId/failed-rows/export",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -268,7 +269,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId/retry",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -295,7 +296,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
 
       await db
         .update(importBatches)
-        .set({ status: "processing", completedAt: null })
+        .set({ status: "processing", completedAt: null, subscriptionId: subscription.id })
         .where(eq(importBatches.id, batch.id));
       await enqueueAccurateJob(JOBS.IMPORT_TO_ACCURATE, { batchId: batch.id });
       return { batchId: batch.id, status: "processing" };
@@ -315,7 +316,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId/rows/:rowId",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -362,7 +363,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId/rows",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -423,7 +424,7 @@ export const vendorPayableAccountImportRoute = new Elysia()
     "/vendor/payable-account/import/:batchId",
     async ({ params, user, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "vendor_payable_account"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }

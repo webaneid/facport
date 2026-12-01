@@ -386,6 +386,13 @@
       "when": 1794328159256,
       "tag": "0054_data_usaha_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796118266837,
+      "tag": "0055_soft_mole_man",
+      "breakpoints": true
     }
   ]
 }

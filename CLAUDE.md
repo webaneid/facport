@@ -64,6 +64,10 @@ admin, dan dashboard pelanggan, dibedakan lewat subdomain) + backend API
   `docs/architecture/architecture-jobs.md`.
 - Update dependency proaktif lewat `.github/dependabot.yml` (PR mingguan) —
   pelengkap `bun audit` yang reaktif di `.claude/hooks/dependency-audit.sh`.
+- **Data kerja milik Data Usaha, BUKAN langganan** (insiden 2026-12-01, ADR-0056):
+  daftar/detail/lookup data pelanggan DILARANG disaring `subscription_id`;
+  langganan hanya untuk gating akses, kuota trial, tagihan. Batch import →
+  `lib/data-scope.ts` — detail `docs/architecture/architecture-data-scope.md`.
 
 ## Security — Non-Negotiable (checklist singkat, detail di architecture-security.md)
 - JANGAN PERNAH hardcode secret/API key/password di kode. Selalu dari `process.env`,
@@ -152,6 +156,7 @@ untuk task kecil, itu justru lebih mahal token.
 | Modul Purchase Return (Retur Pembelian) | `docs/architecture/architecture-purchase-return.md` |
 | Modul Sales Quotation (Penawaran Harga) | `docs/architecture/architecture-sales-quotation.md` |
 | Modul Sales Return (Retur Penjualan) | `docs/architecture/architecture-sales-return.md` |
+| Cakupan data pelanggan (WAJIB dibaca sebelum membuat tabel/query data kerja atau modul import baru) | `docs/architecture/architecture-data-scope.md` |
 | Model langganan, paket, gating akses modul | `docs/architecture/architecture-subscription.md` |
 | User tambahan (seat), multi-instance modul, batas device, transfer kepemilikan Data Usaha | `docs/architecture/architecture-user-tambahan.md` |
 | Routing 3 surface (landing/admin/app), subdomain | `docs/architecture/architecture-domain-routing.md` |
