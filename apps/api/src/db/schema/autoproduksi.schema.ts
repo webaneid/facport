@@ -135,9 +135,9 @@ export const autoproduksiIntermediaryAccounts = pgTable(
   },
   (t) => [
     // § diminta user 2026-10-02 (ditanya eksplisit) — kode WAJIB unik per
-    // subscription, tolak duplikat (bukan diizinkan) supaya daftar pilihan
+    // Data Usaha (Fase 227), tolak duplikat (bukan diizinkan) supaya daftar pilihan
     // di form Formula tetap bersih/tidak ambigu.
-    uniqueIndex("autoproduksi_intermediary_accounts_subscription_no_uidx").on(t.subscriptionId, t.accountNo),
+    uniqueIndex("autoproduksi_intermediary_accounts_data_usaha_no_uidx").on(t.dataUsahaId, t.accountNo),
     index("autoproduksi_intermediary_accounts_subscription_idx").on(t.subscriptionId),
   ],
 );
@@ -155,11 +155,11 @@ export const autoproduksiDefaults = pgTable("autoproduksi_defaults", {
   id: uuid("id").defaultRandom().primaryKey(),
   dataUsahaId: uuid("data_usaha_id")
     .notNull()
-    .references(() => dataUsaha.id),
+    .references(() => dataUsaha.id)
+    .unique(), // § Fase 227 — 1 default per Data Usaha
   subscriptionId: uuid("subscription_id")
     .notNull()
-    .references(() => subscriptions.id)
-    .unique(),
+    .references(() => subscriptions.id),
   branchName: varchar("branch_name", { length: 100 }),
   warehouseName: varchar("warehouse_name", { length: 100 }),
   rawMaterialWarehouseName: varchar("raw_material_warehouse_name", { length: 100 }),

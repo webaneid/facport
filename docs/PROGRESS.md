@@ -257,6 +257,7 @@
 | 224  | Job Costing: pisahkan Penambahan Bahan Baku jadi modul sendiri (Opsi A) — keluhan client 2026-11-18 | Done, LIVE v2.53.1 (2026-11-18, backup 2026-11-18_0825); modul terpisah ditunda sampai client minta | `docs/architecture/architecture-job-costing.md` | `docs/phases/phase-224-job-costing-pisah-penambahan-bahan-baku.md` |
 | 225  | Receive Item: tarik isi Purchase Order cukup dengan nomor PO (permintaan client 2026-11-26) | Done, LIVE v2.54.0 (2026-11-26, backup 2026-11-26_0941); uji browser produksi belum; terbukti ke Accurate dev; uji browser belum | `docs/architecture/architecture-receive-item.md` § Fase 225 | `docs/phases/phase-225-receive-item-tarik-isi-purchase-order.md` |
 | 226  | Faktur Pembelian: tarik isi Receive Item / PO cukup dengan nomornya | Done, LIVE v2.54.0 (2026-11-26, backup 2026-11-26_0941); uji browser produksi belum; uji browser belum | - | `docs/phases/phase-226-purchase-invoice-tarik-isi-dokumen-sumber.md` |
+| 227  | Data kerja per Data Usaha, bukan per langganan (Formula "hilang" setelah ganti langganan; riwayat/retry/batal import) | Done sisi kode (2026-12-01), belum commit/rilis/deploy | `docs/architecture/architecture-data-scope.md`, ADR-0056 | `docs/phases/phase-227-data-kerja-per-data-usaha.md` |
 
 **Status legend:** `Not Started` → `Planned` → `In Progress` → `Done`
 

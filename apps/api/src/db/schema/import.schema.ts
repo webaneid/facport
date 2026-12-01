@@ -26,6 +26,8 @@ export const importBatches = pgTable(
       .notNull()
       .references(() => subscriptions.id), // menentukan accurate_connections mana yang dipakai
     module: varchar("module", { length: 50 }).notNull(), // "purchase_invoice" dst
+    // § Fase 227 — database Accurate saat batch pertama diproses (NULL = data lama). Cegah append/Batal Import ke database lain.
+    accurateDbId: varchar("accurate_db_id", { length: 100 }),
     fileName: varchar("file_name", { length: 255 }).notNull(),
     totalRows: integer("total_rows").notNull(),
     columnMapping: jsonb("column_mapping"), // excelColumn -> field internal, diisi pas confirm mapping

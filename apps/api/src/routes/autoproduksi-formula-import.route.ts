@@ -11,6 +11,7 @@ import { buildDataCheck } from "../lib/data-check";
 import { autoproduksiFormulaMapping, autoproduksiFormulaRowError } from "../lib/import-mapping/autoproduksi-formula.mapping";
 import { autoproduksiFormulaTemplateGuide } from "../lib/import-mapping/template-guide";
 import { checkTrialRowBudget } from "../lib/trial";
+import { batchesInScope, batchInScope } from "../lib/data-scope";
 
 const ALLOWED_MIME = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
@@ -57,7 +58,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     async ({ subscription, query }) => {
       const limit = query.limit ?? 10;
       const offset = query.offset ?? 0;
-      const where = and(eq(importBatches.subscriptionId, subscription.id), eq(importBatches.module, "autoproduksi_formula"));
+      const where = batchesInScope(subscription, "autoproduksi_formula");
       const [batches, totalRows] = await Promise.all([
         db.select().from(importBatches).where(where).orderBy(desc(importBatches.createdAt)).limit(limit).offset(offset),
         db.select({ total: count() }).from(importBatches).where(where),
@@ -138,7 +139,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId/confirm",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -167,7 +168,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
         return budgetCheck.body;
       }
 
-      await db.update(importBatches).set({ columnMapping: body.columnMapping, status: "processing" }).where(eq(importBatches.id, batch.id));
+      await db.update(importBatches).set({ columnMapping: body.columnMapping, status: "processing", subscriptionId: subscription.id }).where(eq(importBatches.id, batch.id));
       await startQueue();
       await boss.send(JOBS.IMPORT_AUTOPRODUKSI_FORMULA, { batchId: batch.id });
       return { batchId: batch.id, status: "processing" };
@@ -183,7 +184,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -205,7 +206,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId/failed-rows/export",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -242,7 +243,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId/retry",
     async ({ params, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -262,7 +263,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
         set.status = 409;
         return { code: "BATCH_BUSY" };
       }
-      await db.update(importBatches).set({ status: "processing", completedAt: null }).where(eq(importBatches.id, batch.id));
+      await db.update(importBatches).set({ status: "processing", completedAt: null, subscriptionId: subscription.id }).where(eq(importBatches.id, batch.id));
       await startQueue();
       await boss.send(JOBS.IMPORT_AUTOPRODUKSI_FORMULA, { batchId: batch.id });
       return { batchId: batch.id, status: "processing" };
@@ -277,7 +278,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId/rows/:rowId",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -313,7 +314,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId/rows",
     async ({ params, body, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
@@ -364,7 +365,7 @@ export const autoproduksiFormulaImportRoute = new Elysia()
     "/autoproduksi/import-formula/:batchId",
     async ({ params, user, subscription, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
-      if (!batch || batch.subscriptionId !== subscription.id) {
+      if (!batch || !(await batchInScope(batch, subscription, "autoproduksi_formula"))) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }

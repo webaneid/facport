@@ -6,6 +6,20 @@
 
 ---
 
+## 2026-12-01 — Data kerja "hilang" setelah ganti langganan (Fase 227, ADR-0056)
+- **Gejala:** client trial diberi akses baru, Formula AutoProduksi tidak tampil, tetapi import ditolak "Nama formula sudah dipakai".
+- **Akar masalah:** data disaring `subscription_id`, padahal ganti akses membuat baris langganan baru. Cek nama sudah per Data Usaha, jadi keduanya bertentangan. Pola sama di riwayat/detail/retry/batal semua modul import dan lookup faktur lama PI/SI. Desain "1 Data Usaha" (Fase 108-110) tidak diterapkan ke filter data yang sudah ada.
+- **Pemulihan produksi (satu client):** `update ... set subscription_id` untuk formula & riwayat produksi, dijalankan user di psql dengan `begin`/`commit` setelah jumlah baris cocok.
+- **Perbaikan:** filter per Data Usaha (`lib/data-scope.ts`), tes ganti langganan, tes penjaga.
+- **Pencegahan:** setiap fitur yang menyimpan data pelanggan diuji dengan skenario "langganan diganti".
+
+## 2026-12-01 — Audit Fase 227: temuan yang BELUM diperbaiki
+- **High, sudah ada sebelumnya (belum dikerjakan):** kuota baris trial bisa diulang dengan menghapus batch (counter = terbesar antara counter lama dan baris yang masih ada, bukan kumulatif); job Import Formula tidak memanggil `settleTrialUsage`.
+- **Medium, sudah ada sebelumnya:** hanya PI & SI (sebagian Formula) yang menolak Retry saat batch `processing`/`cancelling`.
+- **Perlu dicek:** `POST /autoproduksi/production-entries` manual tidak memanggil `checkTrialRowBudget`.
+- **Medium, sisa Fase 227:** batch lama (`accurate_db_id` NULL) dianggap cocok database mana pun; dibatasi retensi riwayat. Cek sebelum deploy apakah ada Data Usaha yang ganti database 7 hari terakhir.
+- **Low, Fase 227:** Retry batch lama di bawah trial ikut menghitung baris sukses lama ke kuota trial.
+
 ## 2026-11-29 — Upload Excel di atas 1 MB ditolak nginx, tampil sebagai "cek format file"
 - **Gejala:** client tidak bisa upload Purchase Payment 1,2 MB; pesan "Upload gagal, cek format file." padahal filenya sah.
 - **Akar masalah:** nginx produksi untuk `api.` tidak mengatur `client_max_body_size` (default 1 MB), sedangkan aplikasi mengizinkan 10 MB. Balasan 413 nginx tidak membawa kode galat, jadi halaman jatuh ke pesan generik.
