@@ -258,6 +258,7 @@
 | 225  | Receive Item: tarik isi Purchase Order cukup dengan nomor PO (permintaan client 2026-11-26) | Done, LIVE v2.54.0 (2026-11-26, backup 2026-11-26_0941); uji browser produksi belum; terbukti ke Accurate dev; uji browser belum | `docs/architecture/architecture-receive-item.md` § Fase 225 | `docs/phases/phase-225-receive-item-tarik-isi-purchase-order.md` |
 | 226  | Faktur Pembelian: tarik isi Receive Item / PO cukup dengan nomornya | Done, LIVE v2.54.0 (2026-11-26, backup 2026-11-26_0941); uji browser produksi belum; uji browser belum | - | `docs/phases/phase-226-purchase-invoice-tarik-isi-dokumen-sumber.md` |
 | 227  | Data kerja per Data Usaha, bukan per langganan (Formula "hilang" setelah ganti langganan; riwayat/retry/batal import) | Done sisi kode (2026-12-01), belum commit/rilis/deploy | `docs/architecture/architecture-data-scope.md`, ADR-0056 | `docs/phases/phase-227-data-kerja-per-data-usaha.md` |
+| 228  | Sales Invoice & Purchase Invoice: pakai Faktur Uang Muka (kolom Nomor Invoice Uang Muka + Nilai Uang Muka, multi DP per faktur) | Done sisi kode (2026-12-02), di develop, belum rilis/deploy (ditunda: jam kerja); terbukti uji nyata Accurate dev; uji browser belum | `docs/architecture/architecture-sales-invoice.md`, `architecture-purchase-invoice.md` § Fase 228 | `docs/phases/phase-228-uang-muka-sales-purchase-invoice.md` |
 
 **Status legend:** `Not Started` → `Planned` → `In Progress` → `Done`
 

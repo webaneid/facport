@@ -167,6 +167,9 @@ const ACCURATE_FIELDS = [
   { value: "itemReceiveItemNo", label: "No. Receive Item (per barang, prioritas tertinggi)" },
   { value: "itemPurchaseOrderNo", label: "No. Purchase Order (per barang)" },
   { value: "itemPurchaseRequisitionNo", label: "No. Purchase Requisition (per barang, prioritas terendah)" },
+  // § Fase 228 — pakai Faktur Uang Muka (DP) yang sudah ada di Accurate. Isi satu DP per baris (boleh lebih dari satu DP per faktur); keduanya wajib berpasangan.
+  { value: "downPaymentInvoiceNo", label: "Nomor Invoice Uang Muka (wajib bersama Nilai Uang Muka)" },
+  { value: "downPaymentAmount", label: "Nilai Uang Muka (wajib bersama Nomor Invoice Uang Muka)" },
 ] as const;
 
 type UploadValues = ExcelUploadValues;

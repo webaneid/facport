@@ -938,7 +938,7 @@ describe("Template Sales Invoice — nama kolom Rev1 (nama baru) + alias nama la
       expect(cols).toContain(newName);
       expect(cols).not.toContain(oldName);
     }
-    expect(cols).toHaveLength(125);
+    expect(cols).toHaveLength(127); // 125 + 2 kolom Uang Muka (Fase 228) — rename tidak mengubah jumlah
   });
 
   test("SEMUA kolom template ter-map otomatis ke field yang dikenal (tidak ada header template yang jadi '(tidak dipetakan)')", () => {
