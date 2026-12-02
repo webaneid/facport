@@ -1,3 +1,8 @@
+## 2.55.0 (2026-12-02)
+
+* chore: rilis Faktur Uang Muka di Sales & Purchase Invoice (Fase 228) ([1202a9c](https://github.com/webaneid/facport/commit/1202a9c))
+* feat: Sales Invoice & Purchase Invoice bisa memakai Faktur Uang Muka (Fase 228) ([e822759](https://github.com/webaneid/facport/commit/e822759))
+
 ## <small>2.54.3 (2026-12-01)</small>
 
 * chore: rilis data kerja per Data Usaha (Fase 227) ([6cd5e5f](https://github.com/webaneid/facport/commit/6cd5e5f))
