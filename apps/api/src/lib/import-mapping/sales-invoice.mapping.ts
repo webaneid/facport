@@ -6,6 +6,7 @@
 // (`docs/referencehtml/accurate-openapi.json`), BUKAN tebakan.
 import { splitIdList } from "./split-id-list";
 import { normalizeAccurateNo } from "../accurate-no";
+import { buildDetailDownPayment } from "./down-payment";
 
 export const salesInvoiceMapping = {
   // § disamakan persis dengan aturan WAJIB/TIDAK WAJIB di format Excel
@@ -213,6 +214,10 @@ export const salesInvoiceMapping = {
     // ADA di sini TETAP: `salesOrderNumber` > `salesQuotationNumber`.
     expenseSalesOrderNo: "detailExpense.salesOrderNumber",
     expenseSalesQuotationNo: "detailExpense.salesQuotationNumber",
+    // § Fase 228 — pemakaian Faktur Uang Muka (DP). Dua kolom di baris item → array `detailDownPayment[]` (lihat `down-payment.ts`; bukan field root maupun
+    // `detailItem`, dirangkai terpisah di builder). Spec resmi: `detailDownPayment[].invoiceNumber` / `.paymentAmount`; terbukti uji nyata Accurate dev 2026-12-02.
+    downPaymentInvoiceNo: "detailDownPayment.invoiceNumber",
+    downPaymentAmount: "detailDownPayment.paymentAmount",
     // § Fase 80 (2026-09-09) — field "Proyek" level EXPENSE
     // (`detailExpense.projectNo`), TERKONFIRMASI lewat TEST CALL NYATA
     // (bukan tebakan, bukan cuma dari spec) — dikirim ke
@@ -447,6 +452,9 @@ export const salesInvoiceMapping = {
     // QUOT NO"), sesuai permintaan.
     "Expense Sales Order No": "expenseSalesOrderNo",
     "Expense Sales Quotation No": "expenseSalesQuotationNo",
+    // § Fase 228 — lihat `down-payment.ts`.
+    "Nomor Invoice Uang Muka": "downPaymentInvoiceNo",
+    "Nilai Uang Muka": "downPaymentAmount",
   } as Record<string, string>,
 };
 
@@ -587,7 +595,7 @@ export function buildSalesInvoicePayload(
     // § Fase 74 — "detailExpense." JUGA di-skip di sini (bukan cuma
     // "detailItem."), field itu masuk ke array `detailExpense[]`
     // terpisah (§ `buildDetailExpenseFromRow`), BUKAN root payload.
-    if (accuratePath.startsWith("detailItem.") || accuratePath.startsWith("detailExpense.")) continue;
+    if (accuratePath.startsWith("detailItem.") || accuratePath.startsWith("detailExpense.") || accuratePath.startsWith("detailDownPayment.")) continue;
     const value = headerValues[field as SalesInvoiceField];
     if (value !== undefined) payload[accuratePath] = value;
   }
@@ -603,6 +611,10 @@ export function buildSalesInvoicePayload(
   // dikirim — konsisten pola field opsional lain di codebase ini).
   const detailExpense = rawRows.map((rawRow) => buildDetailExpenseFromRow(rawRow, columnMapping)).filter((entry): entry is Record<string, unknown> => entry !== null);
   if (detailExpense.length > 0) payload.detailExpense = detailExpense;
+
+  // § Fase 228 — Faktur Uang Muka yang dipakai (opsional; tanpa DP field tidak dikirim).
+  const detailDownPayment = buildDetailDownPayment(rawRows, columnMapping);
+  if (detailDownPayment) payload.detailDownPayment = detailDownPayment;
 
   return payload;
 }

@@ -45,6 +45,7 @@ import { resolveConnectionForSubscription } from "../lib/accurate-connection";
 import { addCumulativeSuccessfulRows } from "../lib/data-usaha";
 import { encrypt, decrypt } from "../lib/encryption";
 import { openAccurateSession } from "../lib/accurate-session";
+import { validateGroupDownPayments, groupHasDownPayment } from "../lib/import-mapping/down-payment";
 import { loadProcessableRows } from "../lib/import-rows-loader";
 import { cachedLookup } from "../lib/accurate-lookup-cache";
 import { checkConnectionScopes } from "../lib/accurate-scope-check";
@@ -838,6 +839,10 @@ export async function processPurchaseInvoiceGroup(
   const mismatchError = validateGroupVendorConsistency(group, columnMapping);
   if (mismatchError) throw new Error(mismatchError);
 
+  // § Fase 228 — pasangan Uang Muka (DP) tidak valid → grup gagal jelas SEBELUM menyentuh Accurate.
+  const downPaymentError = validateGroupDownPayments(group.rows, columnMapping);
+  if (downPaymentError) throw new Error(downPaymentError);
+
   const rawRows = group.rows.map((r) => r.rawData);
   const payload = buildPurchaseInvoicePayload(rawRows, columnMapping);
   const plan = planPurchaseInvoiceRows(rawRows, columnMapping);
@@ -1116,6 +1121,14 @@ export async function appendToExistingPurchaseInvoice(
   // § findOrCreateVendor SENGAJA DILEWATI di jalur ini — vendor sudah
   // tetap di faktur existing (sudah divalidasi sama di atas), tidak
   // relevan dibuat/diupdate ulang lewat jalur append.
+  // § Fase 228 — jalur update hanya mengirim `id` + `detailItem`: Uang Muka (DP) TIDAK ikut, dan mengirimnya lagi bukan idempoten (uji nyata Accurate dev:
+  // update menambah pemakaian DP, bukan menggantikan). Ditolak jelas daripada diabaikan diam-diam atau memotong ganda. Retry murni (tanpa baris baru) tidak sampai sini.
+  if (groupHasDownPayment(rawRows, columnMapping)) {
+    throw new Error(
+      `Nomor Transaksi "${group.groupKey}" sudah ada sebagai Faktur Pembelian #${existingId} di Accurate, sehingga baris baru tidak bisa ditambahkan DENGAN Uang Muka (Nomor Invoice Uang Muka / Nilai Uang Muka). Uang Muka hanya bisa dipakai saat faktur DIBUAT. Kosongkan kolom Uang Muka untuk baris tambahan, atau gunakan Nomor Transaksi lain.`,
+    );
+  }
+
   const seenItemNo = new Set<string>();
   for (const { rawRow } of newRows) {
     const itemNo = extractRowDetailItemNo(rawRow, columnMapping);
@@ -1166,6 +1179,10 @@ export async function processSalesInvoiceGroup(
 ): Promise<SalesInvoiceGroupResult> {
   const mismatchError = validateGroupCustomerConsistency(group, columnMapping);
   if (mismatchError) throw new Error(mismatchError);
+
+  // § Fase 228 — pasangan Uang Muka (DP) tidak valid → grup gagal jelas SEBELUM menyentuh Accurate.
+  const downPaymentError = validateGroupDownPayments(group.rows, columnMapping);
+  if (downPaymentError) throw new Error(downPaymentError);
 
   const rawRows = group.rows.map((r) => r.rawData);
   const payload = buildSalesInvoicePayload(rawRows, columnMapping);
@@ -1342,6 +1359,14 @@ export async function appendToExistingSalesInvoice(
       invoiceId: existingId,
       rows: perRow.map((r) => ({ rowId: r.row.id, detailItemId: r.existingMatch!.id })),
     };
+  }
+
+  // § Fase 228 — jalur update hanya mengirim `id` + `detailItem`: Uang Muka (DP) TIDAK ikut, dan mengirimnya lagi bukan idempoten (uji nyata Accurate dev:
+  // update menambah pemakaian DP, bukan menggantikan). Ditolak jelas daripada diabaikan diam-diam atau memotong ganda. Retry murni (tanpa baris baru) tidak sampai sini.
+  if (groupHasDownPayment(rawRows, columnMapping)) {
+    throw new Error(
+      `Nomor Transaksi "${group.groupKey}" sudah ada sebagai Faktur Penjualan #${existingId} di Accurate, sehingga baris baru tidak bisa ditambahkan DENGAN Uang Muka (Nomor Invoice Uang Muka / Nilai Uang Muka). Uang Muka hanya bisa dipakai saat faktur DIBUAT. Kosongkan kolom Uang Muka untuk baris tambahan, atau gunakan Nomor Transaksi lain.`,
+    );
   }
 
   const seenItemNo = new Set<string>();

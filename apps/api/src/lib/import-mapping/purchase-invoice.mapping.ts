@@ -11,6 +11,8 @@
 // resmi (bukan ditebak dari nama kolom template itu), cuma cakupan &
 // nama kolom Excel default yang mengikuti pola template tsb supaya user
 // yang sudah familiar dengan format itu gampang pindah.
+import { buildDetailDownPayment } from "./down-payment";
+
 export const purchaseInvoiceMapping = {
   // "requiredFields" di sini LEBIH KETAT dari minimum API Accurate (yang
   // cuma vendorNo+itemNo+unitPrice) — quantity/itemUnitName/warehouseName
@@ -190,6 +192,10 @@ export const purchaseInvoiceMapping = {
     // diimplementasikan di kedua modul, "Proyek" konsep universal
     // Accurate lintas transaksi). Catat di Known Limitations.
     expenseProjectNo: "detailExpense.projectNo",
+    // § Fase 228 — pemakaian Faktur Uang Muka (DP). Dua kolom di baris item → array `detailDownPayment[]` (lihat `down-payment.ts`; bukan field root maupun
+    // `detailItem`, dirangkai terpisah di builder). Spec resmi: `detailDownPayment[].invoiceNumber` / `.paymentAmount`; terbukti uji nyata Accurate dev 2026-12-02.
+    downPaymentInvoiceNo: "detailDownPayment.invoiceNumber",
+    downPaymentAmount: "detailDownPayment.paymentAmount",
   } as const,
   // Mapping default (bisa di-override user lewat UI "cocokkan kolom" saat
   // upload) — key = nama kolom Excel yang diharapkan (ikut pola template
@@ -323,6 +329,9 @@ export const purchaseInvoiceMapping = {
     "ITEM: RECEIVE ITEM NO": "itemReceiveItemNo",
     "ITEM: PURCHASE ORDER NO": "itemPurchaseOrderNo",
     "ITEM: PURCHASE REQUISITION NO": "itemPurchaseRequisitionNo",
+    // § Fase 228 — lihat `down-payment.ts`.
+    "Nomor Invoice Uang Muka": "downPaymentInvoiceNo",
+    "Nilai Uang Muka": "downPaymentAmount",
   } as Record<string, string>,
 };
 
@@ -468,7 +477,7 @@ export function buildPurchaseInvoicePayload(
   for (const [field, accuratePath] of Object.entries(purchaseInvoiceMapping.fieldToAccuratePath)) {
     // § Fase 75 — "detailExpense." JUGA di-skip (mirror Sales Invoice
     // Fase 74), field itu masuk array `detailExpense[]` terpisah.
-    if (accuratePath.startsWith("detailItem.") || accuratePath.startsWith("detailExpense.")) continue;
+    if (accuratePath.startsWith("detailItem.") || accuratePath.startsWith("detailExpense.") || accuratePath.startsWith("detailDownPayment.")) continue;
     const value = headerValues[field as PurchaseInvoiceField];
     if (value !== undefined) payload[accuratePath] = value;
   }
@@ -486,6 +495,10 @@ export function buildPurchaseInvoicePayload(
   // kalau ADA minimal 1 baris yang isi Beban.
   const detailExpense = rawRows.map((rawRow) => buildDetailExpenseFromRow(rawRow, columnMapping)).filter((entry): entry is Record<string, unknown> => entry !== null);
   if (detailExpense.length > 0) payload.detailExpense = detailExpense;
+
+  // § Fase 228 — Faktur Uang Muka yang dipakai (opsional; tanpa DP field tidak dikirim).
+  const detailDownPayment = buildDetailDownPayment(rawRows, columnMapping);
+  if (detailDownPayment) payload.detailDownPayment = detailDownPayment;
 
   return payload;
 }

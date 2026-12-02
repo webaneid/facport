@@ -326,3 +326,9 @@ Template memungkinkan 1 faktur = baris barang + baris Beban TERPISAH (baris Beba
 
 ## Fase 226 — tarik isi Penerimaan Barang / PO dari nomornya
 Scope baru `receive_item_view`, `purchase_order_view`. Detail: `docs/phases/phase-226-purchase-invoice-tarik-isi-dokumen-sumber.md`.
+
+## Fase 228 — pakai Faktur Uang Muka (DP): kolom "Nomor Invoice Uang Muka" + "Nilai Uang Muka"
+Dua kolom opsional di baris item; satu pasangan per baris, BOLEH banyak per faktur (nomor berbeda). Dikumpulkan dari semua baris satu faktur menjadi `detailDownPayment[]` (`invoiceNumber` + `paymentAmount`) di `save.do`. Hanya MEMAKAI DP yang sudah ada di Accurate; tidak membuat DP baru. Logika bersama SI & PI: `apps/api/src/lib/import-mapping/down-payment.ts`.
+- **Aturan:** nomor & nilai berpasangan; nilai angka > 0 tanpa pemisah ribuan; nomor sama dua kali dalam satu faktur ditolak; faktur yang sudah ada (jalur append) dengan baris baru + DP ditolak (update tidak idempoten, terbukti uji nyata). Retry murni tetap sukses. Total DP ≤ total faktur dinilai Accurate (galat diteruskan).
+- **Fakta Accurate (uji nyata dev 2026-12-02):** DP = faktur dengan `invoiceDp: true` + `inputDownPayment` + nomor eksplisit; nomor DP kosong → error 500 generik; nilai 0 → lolos diam-diam tanpa memotong (keduanya divalidasi di Facport); tanpa scope baru.
+- Detail, tabel uji, dan batasan: `docs/phases/phase-228-uang-muka-sales-purchase-invoice.md`.

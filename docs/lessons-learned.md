@@ -6524,3 +6524,8 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Temuan:** job `cancel-import` berstatus `completed` dalam 15 detik, 0 baris dibatalkan. Handler `CANCEL_IMPORT` (`workers/index.ts`) `return` lebih awal bila koneksi tak ada / gagal buka sesi tanpa mengembalikan status; penyebab persis kejadian ini tidak terbukti (log sudah hilang). `recoverOrphanedImportJobs` juga tidak mencakup antrean cancel.
 - **Pemulihan:** pastikan 0 baris `cancelled` dan job tidak aktif, lalu `update import_batches set status='completed_with_errors' (atau `completed`), completed_at=... where id=... and status='cancelling'`.
 - **Terbuka:** handler harus mengembalikan status saat gagal memulai (belum dikerjakan).
+
+## 2026-12-02 — Uang Muka (DP) di SI/PI: Accurate diam-diam menerima nilai 0 dan error 500 untuk nomor DP kosong (Fase 228)
+- **Temuan (uji nyata Accurate dev):** `detailDownPayment` dengan `paymentAmount: 0` membuat faktur tersimpan TANPA memotong DP (tanpa galat); `invoiceNumber` kosong di Pembelian membuat Accurate error 500 generik ("Upsss…"). Update faktur (`save.do` dengan `id`) menambah pemakaian DP, tidak menggantikan.
+- **Aturan:** validasi pasangan DP (nomor+nilai>0, tanpa duplikat) di Facport SEBELUM menyentuh Accurate; jalur append menolak DP. Jangan percaya Accurate menolak input janggal — uji nilai batas (0/kosong) lewat uji nyata.
+- **Sampingan:** skrip pembersihan DB dev di memori usang (tabel baru `member_seats`, `autoproduksi_*`, `conversion_logs`, `subscription_renewals`, `ownership_transfers` punya FK tanpa cascade; anonimisasi menghasilkan user `@anonymized.invalid`) — pembersihan dilakukan lewat SQL satu transaksi dengan urutan hapus baru; suite menghasilkan ±1800 user uji per run.
