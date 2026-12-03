@@ -1,6 +1,6 @@
 # Fase 232 — Menutup Celah Kuota Trial (semua modul + aturan khusus AutoProduksi)
 
-**Status:** Done (develop, belum dirilis)
+**Status:** Done — dirilis v2.56.1, deployed 2026-12-04 (backup 2026-12-03_2105)
 **Mulai:** 2026-12-04
 **Selesai:** 2026-12-04
 
