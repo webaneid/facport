@@ -1,3 +1,15 @@
+## 2.56.0 (2026-12-03)
+
+* chore: rilis Fase 229-231 (cache Kategori Keuangan + metrik, JV Kolom Tambahan, Tutup Pesanan SO) ([1c310e2](https://github.com/webaneid/facport/commit/1c310e2))
+* feat: cache Kategori Keuangan per sesi impor + metrik permintaan Accurate per batch (Fase 229) ([8ea3129](https://github.com/webaneid/facport/commit/8ea3129))
+* feat(api web): Jurnal Umum Kolom Tambahan level jurnal + nama kolom Facport v1 Format_JV_v4.1 (Fase  ([bc59c4c](https://github.com/webaneid/facport/commit/bc59c4c))
+* feat(api web): Sales Order kolom Tutup Pesanan — SO langsung ditutup saat impor (Fase 231 bagian A) ([3c2686a](https://github.com/webaneid/facport/commit/3c2686a))
+* feat(api web): Tutup Pesanan Penjualan — tutup/buka SO yang sudah ada dari daftar No SO (Fase 231 ba ([6a10661](https://github.com/webaneid/facport/commit/6a10661))
+* docs: catat riset kecepatan Facport v1 vs v2 (kapasitas § 18, lessons-learned, PROGRESS) ([9f3ce0d](https://github.com/webaneid/facport/commit/9f3ce0d))
+* docs: catat temuan kuota trial sebagai pekerjaan terbuka wajib ([3193e2b](https://github.com/webaneid/facport/commit/3193e2b))
+* docs: hasil uji Fase 230 dengan Excel pelanggan asli ke Accurate dev ([73db80b](https://github.com/webaneid/facport/commit/73db80b))
+* docs: rapikan status produksi v2.55.0 dan fase 227-228 di PROGRESS ([02823a6](https://github.com/webaneid/facport/commit/02823a6))
+
 ## 2.55.0 (2026-12-02)
 
 * chore: rilis Faktur Uang Muka di Sales & Purchase Invoice (Fase 228) ([1202a9c](https://github.com/webaneid/facport/commit/1202a9c))
