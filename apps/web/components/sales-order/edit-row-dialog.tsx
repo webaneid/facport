@@ -33,6 +33,7 @@ const FIELD_HINTS: Record<string, string> = {
   quantity: "Contoh: 5 (angka saja)",
   branchName: "Nama cabang PERSIS seperti di Accurate — wajib untuk perusahaan multi-cabang",
   salesmanListNumber: "Boleh lebih dari 1, pisahkan dengan koma (contoh: SLS-01,SLS-02)",
+  orderClosed: 'Isi "Ya" untuk langsung menutup pesanan, kosongkan kalau tetap terbuka', // § Fase 231
 };
 
 function toDisplayDate(value: unknown): string {

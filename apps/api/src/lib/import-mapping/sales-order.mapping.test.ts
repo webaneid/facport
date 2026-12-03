@@ -16,6 +16,7 @@ import {
   isQuotationExpansionRow,
   missingRequiredFieldsForRow,
   expandQuotationRowsInPayload,
+  orderClosedOf,
 } from "./sales-order.mapping";
 
 // § Fase 137 — mirror `sales-quotation.mapping.test.ts`, disesuaikan:
@@ -584,5 +585,41 @@ describe("Fase 198 lanjutan — informasi tambahan penawaran untuk Sales Order",
     expect(payload).toMatchObject({ inclusiveTax: false, currencyCode: "SGD", shipmentName: "SiCepat" });
     expect(payload.rate).toBeUndefined();
     expect((payload.detailItem as Record<string, unknown>[])[0]).toMatchObject({ dataClassification5Name: "Week 9" });
+  });
+});
+
+// § Fase 231 — "Tutup Pesanan": save.do `manualClosed: true` (terbukti uji nyata 2026-12-04; `orderClosed` diabaikan save.do).
+describe("Fase 231 — Tutup Pesanan", () => {
+  const mapping = { "Cust No": "customerNo", "Item No": "itemNo", "Tutup Pesanan": "orderClosed" };
+  const rows = (...values: unknown[]) => values.map((v) => ({ "Cust No": "C1", "Item No": "B1", "Tutup Pesanan": v }));
+
+  test("auto-suggest kolom Tutup Pesanan / Close Order / Order Closed", () => {
+    for (const c of ["Tutup Pesanan", "Close Order", "Order Closed"]) expect(salesOrderMapping.defaultColumnMap[c]).toBe("orderClosed");
+  });
+
+  test("Ya/yes/TRUE/1/boolean → manualClosed true (BUKAN orderClosed)", () => {
+    for (const v of ["Ya", " yes ", "TRUE", 1, true, "Y"]) {
+      const payload = buildSalesOrderPayload(rows(v), mapping);
+      expect(payload.manualClosed).toBe(true);
+      expect(payload).not.toHaveProperty("orderClosed");
+    }
+  });
+
+  test("kosong/Tidak/No/0 → manualClosed tidak dikirim", () => {
+    for (const v of ["", undefined, "Tidak", "no", 0, false]) {
+      expect(buildSalesOrderPayload(rows(v), mapping)).not.toHaveProperty("manualClosed");
+    }
+  });
+
+  test("cukup diisi di salah satu baris grup", () => {
+    expect(orderClosedOf(rows("", "", "Ya"), mapping)).toBe(true);
+  });
+
+  test("nilai tak dikenal → galat jelas (tidak ditebak)", () => {
+    expect(() => buildSalesOrderPayload(rows("Selesai"), mapping)).toThrow(/Tutup Pesanan.*Selesai.*Ya/);
+  });
+
+  test("tanpa kolom Tutup Pesanan → payload tidak berubah", () => {
+    expect(buildSalesOrderPayload([{ "Cust No": "C1" }], { "Cust No": "customerNo" })).not.toHaveProperty("manualClosed");
   });
 });

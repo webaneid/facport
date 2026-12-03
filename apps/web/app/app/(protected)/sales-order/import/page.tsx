@@ -31,6 +31,7 @@ const ACCURATE_FIELDS = [
   { value: "toAddress", label: "To Address" },
   { value: "description", label: "Description" },
   { value: "poNumber", label: "PO Number" },
+  { value: "orderClosed", label: "Tutup Pesanan (isi Ya untuk langsung menutup SO)" }, // § Fase 231
   { value: "branchName", label: "Branch Name (wajib)" },
   { value: "cashDiscount", label: "Cash Discount" },
   { value: "cashDiscPercent", label: "Cash Disc Percent" },

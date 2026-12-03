@@ -1066,6 +1066,7 @@ export const salesOrderTemplateGuide: TemplateFieldGuide[] = [
   { column: "To Address", required: false, example: "", description: "Alamat pengiriman/tujuan." },
   { column: "Description", required: false, example: "", description: "Keterangan/catatan untuk transaksi ini." },
   { column: "PO Number", required: false, example: "", description: "Nomor referensi Purchase Order dari customer (BUKAN field yang ada di Sales Quotation)." },
+  { column: "Tutup Pesanan", required: false, example: "", description: "Isi \"Ya\" kalau pesanan ini langsung DITUTUP di Accurate (Tutup Pesanan). Kosongkan kalau pesanan tetap terbuka. Cukup diisi di salah satu baris pesanan." },
   { column: "Branch Name", required: true, example: "Kantor Pusat", description: "Nama cabang PERSIS seperti terdaftar di Accurate — WAJIB DIISI (perusahaan multi-cabang ditolak Accurate kalau kosong)." },
   { column: "Cash Discount", required: false, example: "", description: "Diskon tunai nominal." },
   { column: "Cash Disc Percent", required: false, example: "", description: "Diskon tunai persen." },

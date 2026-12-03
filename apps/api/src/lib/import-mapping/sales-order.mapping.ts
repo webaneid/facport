@@ -24,6 +24,10 @@ export const salesOrderMapping = {
     toAddress: "toAddress",
     description: "description",
     poNumber: "poNumber", // § field BARU vs Sales Quotation — referensi PO customer
+    // § Fase 231 — "Tutup Pesanan". Dikirim sebagai `manualClosed: true` di `save.do` (TERBUKTI uji nyata 2026-12-04: SO langsung Ditutup).
+    // BUKAN `orderClosed`: nama itu milik `manual-close-order.do` (jawaban tim Accurate ke pelanggan) dan DIABAIKAN DIAM-DIAM oleh `save.do`.
+    // Ditangani khusus di `buildSalesOrderPayload` (validasi Ya/Tidak), tidak lewat salinan header generik.
+    orderClosed: "manualClosed",
     branchName: "branchName",
     cashDiscount: "cashDiscount",
     cashDiscPercent: "cashDiscPercent",
@@ -93,6 +97,9 @@ export const salesOrderMapping = {
     "To Address": "toAddress",
     Description: "description",
     "PO Number": "poNumber",
+    "Tutup Pesanan": "orderClosed",
+    "Close Order": "orderClosed",
+    "Order Closed": "orderClosed",
     "Branch Name": "branchName",
     "Cash Discount": "cashDiscount",
     "Cash Disc Percent": "cashDiscPercent",
@@ -229,9 +236,11 @@ export function buildSalesOrderPayload(rawRows: Record<string, unknown>[], colum
   const payload: Record<string, unknown> = {};
   for (const [field, accuratePath] of Object.entries(salesOrderMapping.fieldToAccuratePath)) {
     if (accuratePath.startsWith("detailItem.") || accuratePath.startsWith("detailExpense.")) continue;
+    if (field === "orderClosed") continue; // § Fase 231 — ditangani `orderClosedOf` di bawah
     const value = headerValues[field as SalesOrderField];
     if (value !== undefined) payload[accuratePath] = value;
   }
+  if (orderClosedOf(rawRows, columnMapping)) payload.manualClosed = true;
 
   payload.detailItem = rawRows.map((rawRow) => buildDetailItemFromRow(rawRow, columnMapping));
 
@@ -239,6 +248,28 @@ export function buildSalesOrderPayload(rawRows: Record<string, unknown>[], colum
   if (detailExpense.length > 0) payload.detailExpense = detailExpense;
 
   return payload;
+}
+
+// § Fase 231 — "Tutup Pesanan" per SO: nilai PERTAMA yang terisi di antara baris grup (sel boleh diisi di satu baris saja).
+// Ya/Y/Yes/True/1 → tutup; Tidak/N/No/False/0 → tidak; nilai lain → galat jelas (SENGAJA tidak ditebak: salah tebak = SO tertutup/terbuka
+// tidak sesuai maksud pelanggan). Kosong → tidak dikirim (SO terbuka seperti biasa).
+const ORDER_CLOSED_YES = new Set(["ya", "y", "yes", "true", "1"]);
+const ORDER_CLOSED_NO = new Set(["tidak", "t", "n", "no", "false", "0"]);
+
+export function orderClosedOf(rawRows: Record<string, unknown>[], columnMapping: Record<string, string>): boolean {
+  const columns = Object.entries(columnMapping).filter(([, f]) => f === "orderClosed").map(([c]) => c);
+  for (const rawRow of rawRows) {
+    for (const column of columns) {
+      const raw = rawRow[column];
+      if (raw === undefined || raw === null || String(raw).trim() === "") continue;
+      if (typeof raw === "boolean") return raw;
+      const text = String(raw).trim().toLowerCase();
+      if (ORDER_CLOSED_YES.has(text)) return true;
+      if (ORDER_CLOSED_NO.has(text)) return false;
+      throw new Error(`Kolom "${column}" berisi "${String(raw).trim()}" — isi "Ya" untuk menutup pesanan, atau kosongkan/"Tidak" kalau pesanan tetap terbuka.`);
+    }
+  }
+  return false;
 }
 
 export function buildDetailItemFromRow(rawRow: Record<string, unknown>, columnMapping: Record<string, string>): Record<string, unknown> {
