@@ -40,8 +40,20 @@ FAC mengirim `Format_JV_v4.1.xlsx` (2026-12-04) dengan kolom hijau R–AE yang m
 - File: `journal-voucher.mapping.ts`, `template-guide.ts`, web `journal-voucher/import/page.tsx`, `components/journal-voucher/edit-row-dialog.tsx`; tes `journal-voucher.mapping.test.ts` (+6).
 - Tidak ada migrasi, scope OAuth, atau endpoint Accurate baru.
 
+## Uji dengan Excel pelanggan asli (2026-12-04, lokal → Accurate dev)
+`Format_JV_v4.1.xlsx` diproses kode aplikasi yang sama dengan alur unggah (`parseExcelBuffer` → saran pemetaan `defaultColumnMap` → `groupJournalVoucherRows`
+→ `buildJournalVoucherPayload`) lalu dikirim ke `journal-voucher/save.do` dev, dibaca balik, dihapus. Hanya antrean/worker yang dilewati.
+- Kolom hijau R–AE terpetakan otomatis persis v1. 4 baris → 1 jurnal. Jurnal tersimpan; `detail.do` mengembalikan charField1/2/3/5/6/7 + dateField2 sama persis
+  dengan Excel (ID Nasabah yang hanya ada di baris ke-2 ikut terkirim; tanda `\` di akhir nama nasabah adalah isi sel pelanggan, dikirim apa adanya).
+- Disesuaikan khusus database dev (bukan perilaku aplikasi): kode akun, cabang, pelanggan "1", dan tanggal transaksi diganti karena tidak ada/di luar periode dev.
+- **Baris 1 file (label Nama Nasabah dst di atas U–AE) adalah catatan pelanggan, bukan bagian template**: dengan baris itu parser membaca baris 1 sebagai header
+  (aturan 2 baris header hanya untuk sel gabungan). v1 juga hanya melewati 1 baris. Uji memakai salinan tanpa baris 1.
+- **Temuan:** kolom inti v1 tidak terpetakan otomatis: Branch Name, JV No, JV Amount, JV Amount Type, JV Memo, JV Dept Name, JV Project No, JV Currency Code, JV Rate.
+  JV Amount + JV Amount Type tidak punya padanan di v2 (v2: Nominal Debit / Nominal Kredit) → file format v1 belum bisa diunggah apa adanya; pelanggan memakai template v2
+  ditambah kolom hijau. Uji mensimulasikan pemecahan Debit/Kredit.
+
 ## Known Limitations
-- Belum diuji ujung-ke-ujung lewat unggah Excel → worker (yang diuji nyata: payload langsung ke `save.do`; mapping diuji unit). Disarankan satu unggah uji dengan Excel pelanggan setelah rilis.
+- Antrean/worker tidak ikut diuji (worker penuh tidak dijalankan di lokal); jalur worker memanggil fungsi yang sama.
 - Kolom Tambahan harus diaktifkan di preferensi database Accurate pelanggan agar tampil di UI Accurate (v1 sudah memakainya, jadi kemungkinan besar sudah aktif).
 - Kolom Tambahan level BARIS jurnal tidak ditambahkan (v1 tidak memakainya; belum diuji).
 - Kolom "Kategori Keuangan 11–12" (biru) di Excel pelanggan tidak dipetakan: Accurate hanya punya slot 1–10.
