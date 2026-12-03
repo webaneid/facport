@@ -13,7 +13,8 @@ import { runExclusive } from "./keyed-lock";
 //  - Bila data dihapus manual di Accurate di tengah job, `save.do` menolak dengan galat jelas ("… tidak ditemukan atau sudah dihapus") → baris gagal, Retry memakai sesi/cache baru.
 //  - Dapat dimatikan tanpa rilis kode: env `ACCURATE_LOOKUP_CACHE=0` (default AKTIF).
 
-type LookupKind = "item" | "customer" | "vendor" | "salesInvoiceLines" | "purchaseInvoiceLines";
+// § Fase 229 — "classification": Kategori Keuangan per slot (kunci `index|nama`), aturan sama (hanya positif).
+type LookupKind = "item" | "customer" | "vendor" | "salesInvoiceLines" | "purchaseInvoiceLines" | "classification";
 
 const caches = new WeakMap<AccurateSessionContext, Map<string, unknown>>();
 

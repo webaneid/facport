@@ -1,6 +1,7 @@
 import { env } from "./env";
 import { logger } from "./logger";
 import { currentAccurateConnectionId } from "./accurate-rate-limiter";
+import { recordAccurateRequest } from "./accurate-request-stats";
 
 // § Fase 199 (evaluasi kapasitas, architecture-import-capacity.md) — SATU pintu untuk semua panggilan HTTP ke host Accurate (`ctx.host`).
 // Sebelumnya TIDAK ADA timeout di kode: yang berlaku adalah default `fetch` runtime (Bun 1.4.3 = 360 dtk, Bun 1.3.11 = 300 dtk; image `oven/bun:1`
@@ -135,6 +136,7 @@ export async function accurateFetch(url: string, init: RequestInit = {}, deps: A
     throw err;
   } finally {
     const durationMs = deps.now() - started;
+    recordAccurateRequest(safePath(url), save, durationMs, outcome === "ok" && status !== undefined && status < 400); // § Fase 229 — penghitung per job
     if (save || outcome !== "ok" || durationMs >= SLOW_REQUEST_LOG_MS || rejectionHeaders) {
       logger.info(
         {
