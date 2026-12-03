@@ -1,3 +1,8 @@
+## <small>2.56.1 (2026-12-03)</small>
+
+* chore: rilis Fase 232 (celah kuota trial + aturan trial AutoProduksi) ([8546e98](https://github.com/webaneid/facport/commit/8546e98))
+* fix(api web): tutup celah kuota trial — baris antre dihitung, AutoProduksi maks 3 formula, Input Pro ([0d207f1](https://github.com/webaneid/facport/commit/0d207f1))
+
 ## 2.56.0 (2026-12-03)
 
 * chore: rilis Fase 229-231 (cache Kategori Keuangan + metrik, JV Kolom Tambahan, Tutup Pesanan SO) ([1c310e2](https://github.com/webaneid/facport/commit/1c310e2))
