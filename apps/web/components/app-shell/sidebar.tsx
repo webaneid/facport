@@ -36,6 +36,7 @@ import {
   ArrowLeftRight,
   ClipboardList,
   ClipboardCheck,
+  ClipboardX,
   Boxes,
   Factory,
   CheckCheck,
@@ -149,6 +150,8 @@ const NAV_GROUPS_BY_SURFACE: Record<Surface, NavGroup[]> = {
         // § Fase 137 — Sales Order, kelanjutan Sales Quotation
         // (architecture-sales-order.md).
         { href: "/sales-order/import", label: "Import Sales Order", icon: ClipboardCheck, moduleKey: "sales_order" },
+        // § Fase 231 bagian B — tutup/buka SO yang sudah ada; ikut langganan Sales Order.
+        { href: "/sales-order/close/import", label: "Tutup Pesanan Penjualan", icon: ClipboardX, moduleKey: "sales_order" },
         // § Fase 157 — Delivery Order, modul baru (architecture-delivery-order.md).
         { href: "/delivery-order/import", label: "Import Delivery Order", icon: Truck, moduleKey: "delivery_order" },
         { href: "/sales-invoice/import", label: "Import Faktur Penjualan", icon: FileSpreadsheet, moduleKey: "sales_invoice" },

@@ -399,6 +399,12 @@ export const vendorPayableAccountTemplateGuide: TemplateFieldGuide[] = [
   { column: "Akun Hutang", required: true, example: "2-10100", description: "Kode Akun Hutang (COA) yang mau di-assign ke vendor ini (header alternatif yang juga diterima: \"Kode Akun Hutang\")." },
 ];
 
+// § Fase 231 bagian B — tutup/buka kembali Sales Order yang SUDAH ADA di Accurate (1 baris = 1 pesanan).
+export const salesOrderCloseTemplateGuide: TemplateFieldGuide[] = [
+  { column: "Sales Order No", required: true, example: "SO.2026.12.00001", description: "Nomor Pesanan Penjualan PERSIS seperti di Accurate (huruf besar/kecil tidak berpengaruh). Header lain yang juga dikenali: \"No SO\", \"No Pesanan\", \"Trans No\"." },
+  { column: "Tutup Pesanan", required: false, example: "Ya", description: "\"Ya\" atau kosong = tutup pesanan; \"Tidak\" = buka kembali pesanan yang sudah ditutup. Pesanan yang sudah tertutup dianggap berhasil." },
+];
+
 // § architecture-purchase-payment.md — 1 baris = 1 pembayaran = 1 faktur.
 // Vendor DAN faktur WAJIB SUDAH ADA di Accurate (TIDAK auto-create),
 // beda dari Faktur Pembelian di atas.
@@ -548,6 +554,28 @@ export const journalVoucherTemplateGuide: TemplateFieldGuide[] = [
   { column: "Kategori Keuangan 8", required: false, example: "", description: "Data Classification 8." },
   { column: "Kategori Keuangan 9", required: false, example: "", description: "Data Classification 9." },
   { column: "Kategori Keuangan 10", required: false, example: "", description: "Data Classification 10." },
+  { column: "Custom Character 1", required: false, example: "", description: "Kolom Tambahan teks 1, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 2", required: false, example: "", description: "Kolom Tambahan teks 2, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 3", required: false, example: "", description: "Kolom Tambahan teks 3, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 4", required: false, example: "", description: "Kolom Tambahan teks 4, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 5", required: false, example: "", description: "Kolom Tambahan teks 5, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 6", required: false, example: "", description: "Kolom Tambahan teks 6, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 7", required: false, example: "", description: "Kolom Tambahan teks 7, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 8", required: false, example: "", description: "Kolom Tambahan teks 8, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 9", required: false, example: "", description: "Kolom Tambahan teks 9, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Character 10", required: false, example: "", description: "Kolom Tambahan teks 10, level jurnal (kepala). Cukup diisi di salah satu baris jurnal; kosongkan kalau tidak dipakai." },
+  { column: "Custom Number 1", required: false, example: "", description: "Kolom Tambahan angka 1, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 2", required: false, example: "", description: "Kolom Tambahan angka 2, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 3", required: false, example: "", description: "Kolom Tambahan angka 3, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 4", required: false, example: "", description: "Kolom Tambahan angka 4, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 5", required: false, example: "", description: "Kolom Tambahan angka 5, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 6", required: false, example: "", description: "Kolom Tambahan angka 6, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 7", required: false, example: "", description: "Kolom Tambahan angka 7, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 8", required: false, example: "", description: "Kolom Tambahan angka 8, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 9", required: false, example: "", description: "Kolom Tambahan angka 9, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Number 10", required: false, example: "", description: "Kolom Tambahan angka 10, level jurnal (kepala). Angka saja, tanpa titik ribuan." },
+  { column: "Custom Date 1", required: false, format: DATE_FORMAT, example: "", description: "Kolom Tambahan tanggal 1, level jurnal (kepala)." },
+  { column: "Custom Date 2", required: false, format: DATE_FORMAT, example: "", description: "Kolom Tambahan tanggal 2, level jurnal (kepala)." },
 ];
 
 // § architecture-other-payment.md — Other Payment = pembayaran bank/kas
@@ -1044,6 +1072,7 @@ export const salesOrderTemplateGuide: TemplateFieldGuide[] = [
   { column: "To Address", required: false, example: "", description: "Alamat pengiriman/tujuan." },
   { column: "Description", required: false, example: "", description: "Keterangan/catatan untuk transaksi ini." },
   { column: "PO Number", required: false, example: "", description: "Nomor referensi Purchase Order dari customer (BUKAN field yang ada di Sales Quotation)." },
+  { column: "Tutup Pesanan", required: false, example: "", description: "Isi \"Ya\" kalau pesanan ini langsung DITUTUP di Accurate (Tutup Pesanan). Kosongkan kalau pesanan tetap terbuka. Cukup diisi di salah satu baris pesanan." },
   { column: "Branch Name", required: true, example: "Kantor Pusat", description: "Nama cabang PERSIS seperti terdaftar di Accurate — WAJIB DIISI (perusahaan multi-cabang ditolak Accurate kalau kosong)." },
   { column: "Cash Discount", required: false, example: "", description: "Diskon tunai nominal." },
   { column: "Cash Disc Percent", required: false, example: "", description: "Diskon tunai persen." },

@@ -3,6 +3,7 @@
 import { DataCheckNotice, type DataCheck } from "@/components/import/data-check-notice";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { excelUploadSchema, type ExcelUploadValues } from "@/lib/excel-upload-schema";
@@ -31,6 +32,7 @@ const ACCURATE_FIELDS = [
   { value: "toAddress", label: "To Address" },
   { value: "description", label: "Description" },
   { value: "poNumber", label: "PO Number" },
+  { value: "orderClosed", label: "Tutup Pesanan (isi Ya untuk langsung menutup SO)" }, // § Fase 231
   { value: "branchName", label: "Branch Name (wajib)" },
   { value: "cashDiscount", label: "Cash Discount" },
   { value: "cashDiscPercent", label: "Cash Disc Percent" },
@@ -160,6 +162,13 @@ export default function SalesOrderImportPage() {
           Upload file Excel berisi Pesanan Penjualan. Customer dan Barang akan dibuatkan otomatis di Accurate kalau
           belum terdaftar — Sales Order sendiri bukan transaksi akuntansi (tidak ada jurnal, tidak ada perubahan
           stok).
+        </p>
+        {/* § Fase 231 — SO baru: isi kolom "Tutup Pesanan" di sini; SO yang sudah ada: halaman terpisah. */}
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ingin menutup Sales Order yang sudah ada di Accurate?{" "}
+          <Link href="/sales-order/close/import" className="text-primary-600 underline hover:text-primary-700">
+            Tutup Pesanan Penjualan
+          </Link>
         </p>
       </div>
 

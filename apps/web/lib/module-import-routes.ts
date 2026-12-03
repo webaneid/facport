@@ -23,6 +23,7 @@ export const MODULE_IMPORT_BASE_PATH: Record<string, string> = {
   purchase_return: "/purchase-return/import",
   sales_quotation: "/sales-quotation/import",
   sales_order: "/sales-order/import",
+  sales_order_close: "/sales-order/close/import", // § Fase 231 bagian B — key batch di luar MODULE_CATALOG (gerbang = langganan Sales Order)
   sales_return: "/sales-return/import",
   delivery_order: "/delivery-order/import",
   item_transfer: "/item-transfer/import",
@@ -50,4 +51,5 @@ export const MODULE_IMPORT_BASE_PATH: Record<string, string> = {
 // kolom "Fitur" tabel Arsip Import (`import-batch-table.tsx`).
 export const MODULE_DISPLAY_LABEL_OVERRIDES: Record<string, string> = {
   autoproduksi_formula: "Import Formula",
+  sales_order_close: "Tutup Pesanan Penjualan",
 };

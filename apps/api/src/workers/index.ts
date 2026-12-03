@@ -72,6 +72,7 @@ import {
 } from "../lib/import-mapping/purchase-invoice.mapping";
 import { saveVendorPayableAccount, findOrCreateVendor } from "../lib/accurate-vendor";
 import { buildVendorPayableAccountPayload } from "../lib/import-mapping/vendor-payable-account.mapping";
+import { buildSalesOrderClosePayload } from "../lib/import-mapping/sales-order-close.mapping";
 import { savePurchasePayment } from "../lib/accurate-purchase-payment";
 import {
   buildPurchasePaymentPayload,
@@ -217,7 +218,7 @@ import {
 } from "../lib/import-mapping/sales-quotation.mapping";
 // § Fase 137 — Sales Order, kelanjutan LANGSUNG Sales Quotation, mirror
 // pola auto-create customer+item PERSIS (architecture-sales-order.md).
-import { saveSalesOrder, getSalesOrderDetailByNumber, getSalesOrderByNumber } from "../lib/accurate-sales-order";
+import { saveSalesOrder, getSalesOrderDetailByNumber, getSalesOrderByNumber, setSalesOrderClosed } from "../lib/accurate-sales-order";
 import {
   buildSalesOrderPayload,
   expandQuotationRowsInPayload,
@@ -360,6 +361,7 @@ import {
 import { env } from "../lib/env";
 import { describeAccurateFailure } from "../lib/accurate-group-guard";
 import { accurateWorkOptions, accurateLargeWorkOptions, withAccurateJobContext } from "../lib/accurate-job-dispatch";
+import { summarizeAccurateRequests, withAccurateRequestStats } from "../lib/accurate-request-stats";
 import { findOrCreateWoPic, resolveBranchId, saveWorkOrder } from "../lib/accurate-work-order";
 import {
   buildWorkOrderPayload,
@@ -810,6 +812,13 @@ async function processImportRow(
   switch (module) {
     case "vendor_payable_account":
       return saveVendorPayableAccount(ctx, buildVendorPayableAccountPayload(rawRow, columnMapping));
+    // § Fase 231 bagian B — tutup/buka SO yang sudah ada. `manual-close-order.do` tidak mengembalikan id → nomor SO dicatat sebagai
+    // `accurateTransactionId` (untuk tampilan riwayat; modul ini tidak punya Batal Import).
+    case "sales_order_close": {
+      const { number, orderClosed } = buildSalesOrderClosePayload(rawRow, columnMapping);
+      const result = await setSalesOrderClosed(ctx, number, orderClosed);
+      return { id: result.number };
+    }
     default:
       throw new Error(`Modul import "${module}" tidak dikenali`);
   }
@@ -2919,7 +2928,8 @@ async function main() {
   }
 
   // § Fase 199 — handler yang SAMA melayani jalur biasa dan jalur BESAR (`IMPORT_TO_ACCURATE_LARGE`): terdaftar dua kali di bawah, dengan slot sendiri-sendiri.
-  const importToAccurateHandler = withAccurateJobContext<{ batchId: string }>(async ([job]) => {
+  // § Fase 229 — `withAccurateRequestStats`: semua panggilan Accurate job ini dihitung; ringkasannya ditulis di log "Import batch selesai".
+  const importToAccurateHandler = withAccurateJobContext<{ batchId: string }>(withAccurateRequestStats(async ([job]) => {
     if (!job) return;
     const { batchId } = job.data;
 
@@ -3799,11 +3809,22 @@ async function main() {
       if (sub) await addCumulativeSuccessfulRows(sub.dataUsahaId, newlySucceededCount);
     }
 
+    // § Fase 229 — jumlah permintaan per path + median/p90 `save.do` (HTTP; galat logis Accurate `s:false` tetap terhitung berhasil di sini) untuk riset kecepatan.
+    const accurateRequests = summarizeAccurateRequests();
     logger.info(
-      { batchId, module: batch.module, total: finalRows.length, failed: finalRows.filter((r) => r.status === "failed").length, parallelism: groupParallelism, durationMs: Date.now() - jobStartedAt },
+      {
+        batchId,
+        module: batch.module,
+        total: finalRows.length,
+        failed: finalRows.filter((r) => r.status === "failed").length,
+        processedRows: rows.length,
+        parallelism: groupParallelism,
+        durationMs: Date.now() - jobStartedAt,
+        ...(accurateRequests ? { accurateRequests, requestsPerRow: rows.length > 0 ? Math.round((accurateRequests.requests / rows.length) * 100) / 100 : null } : {}),
+      },
       "Import batch selesai",
     );
-  });
+  }));
   await boss.work<{ batchId: string }>(JOBS.IMPORT_TO_ACCURATE, accurateWorkOptions(env.IMPORT_WORKER_CONCURRENCY), importToAccurateHandler);
   await boss.work<{ batchId: string }>(JOBS.IMPORT_TO_ACCURATE_LARGE, accurateLargeWorkOptions(env.IMPORT_LARGE_WORKER_CONCURRENCY), importToAccurateHandler);
 

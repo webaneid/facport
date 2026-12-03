@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { MODULE_SCOPE_ALIAS } from "./accurate-scopes";
 import { db } from "./db";
 import { trialClaims, plans, dataUsaha, settings, auditLogs } from "../db/schema";
 import type { subscriptions } from "../db/schema";
@@ -43,13 +44,17 @@ export async function getExemptDbIds(executor: Executor = db): Promise<Set<strin
  * Idempoten. Dipanggil saat cek kuota, saat batch selesai, dan sebelum purge/hapus, supaya pemakaian tidak hilang bersama baris.
  */
 export async function settleTrialUsage(subscriptionId: string, executor: Executor = db): Promise<void> {
+  // § Fase 231 (audit) — key batch non-katalog (mis. `sales_order_close`) dihitung atas klaim modul INDUKNYA (`MODULE_SCOPE_ALIAS`), supaya baris
+  // suksesnya ikut tercatat permanen dan tidak "kembali" saat batch dihapus (cek kuota `checkTrialRowBudget` sudah menghitungnya).
+  const aliasCases = Object.entries(MODULE_SCOPE_ALIAS).map(([from, to]) => sql`WHEN ${from} THEN ${to}`);
+  const moduleExpr = aliasCases.length > 0 ? sql`CASE b.module ${sql.join(aliasCases, sql` `)} ELSE b.module END` : sql`b.module`;
   await executor.execute(sql`
     UPDATE trial_claims c SET rows_used = sub.cnt
     FROM (
-      SELECT b.module AS module, count(*)::int AS cnt
+      SELECT ${moduleExpr} AS module, count(*)::int AS cnt
       FROM import_batch_rows r JOIN import_batches b ON b.id = r.batch_id
       WHERE b.subscription_id = ${subscriptionId} AND r.status = 'success'
-      GROUP BY b.module
+      GROUP BY 1
     ) sub
     WHERE c.subscription_id = ${subscriptionId} AND c.released_at IS NULL AND c.module = sub.module AND c.rows_used < sub.cnt
   `);

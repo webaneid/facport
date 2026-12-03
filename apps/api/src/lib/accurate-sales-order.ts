@@ -1,4 +1,4 @@
-import { parseAccurateEnvelope, parseAccurateSaveEnvelope, isAccurateRecordNotFound } from "./accurate";
+import { AccurateApiError, parseAccurateEnvelope, parseAccurateSaveEnvelope, isAccurateRecordNotFound } from "./accurate";
 import { withAccurateRateLimit } from "./accurate-rate-limiter";
 import type { AccurateSessionContext } from "./accurate-session";
 import { parseSalesQuotationDetail, summarizeSourceShape, type RawQuotation, type SalesQuotationDetail } from "./accurate-sales-quotation";
@@ -26,6 +26,36 @@ export async function saveSalesOrder(ctx: AccurateSessionContext, payload: Recor
     });
     return parseAccurateSaveEnvelope<SalesOrderSaveResult>(res);
   });
+}
+
+// § Fase 231 bagian B — tutup (`closed: true`) / buka kembali (`false`) Sales Order yang SUDAH ADA lewat `manual-close-order.do` (scope
+// `sales_order_save`). Perilaku TERBUKTI uji nyata 2026-12-04 (Accurate dev):
+// - sukses → `{s:true, d:["Pesanan Penjualan \"X\" berhasil disimpan"]}` TANPA `r` (jadi `parseAccurateEnvelope`, bukan `...SaveEnvelope`);
+// - menutup SO yang SUDAH tertutup → `s:false` "Pesanan X sudah ditutup, tidak dapat diproses lagi" → dianggap BERHASIL (tujuan tercapai,
+//   unggah ulang/Retry aman); membuka SO yang masih terbuka → `s:true` (sudah idempoten dari Accurate);
+// - nomor tidak ada → "Pesanan Penjualan X tidak ditemukan / sudah dihapus" (galat sungguhan, diteruskan); nomor tidak peka huruf besar/kecil.
+export type SalesOrderCloseResult = { number: string; orderClosed: boolean; alreadyClosed: boolean };
+
+export function isAlreadyClosedError(err: unknown): boolean {
+  // § Fase 231 (audit) — HANYA bentuk pesan yang terbukti; frasa "sudah ditutup" lain (mis. periode tutup buku) = galat sungguhan.
+  return err instanceof AccurateApiError && /^Pesanan .+ sudah ditutup, tidak dapat diproses lagi/i.test(err.message.trim());
+}
+
+export async function setSalesOrderClosed(ctx: AccurateSessionContext, number: string, closed: boolean): Promise<SalesOrderCloseResult> {
+  try {
+    await withAccurateRateLimit(async () => {
+      const res = await accurateFetch(`${ctx.host}/accurate/api/sales-order/manual-close-order.do`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${ctx.accessToken}`, "X-Session-ID": ctx.session, "Content-Type": "application/json" },
+        body: JSON.stringify({ number, orderClosed: closed }),
+      });
+      return parseAccurateEnvelope<unknown>(res);
+    });
+    return { number, orderClosed: closed, alreadyClosed: false };
+  } catch (err) {
+    if (closed && isAlreadyClosedError(err)) return { number, orderClosed: true, alreadyClosed: true };
+    throw err;
+  }
 }
 
 // § Fase 158, architecture-delivery-order.md § "Auto-resolve Sales Order

@@ -6,6 +6,21 @@
 
 ---
 
+## 2026-12-04 — Field dari jawaban support Accurate tidak berlaku di endpoint lain; key batch non-katalog butuh alias (Fase 231)
+- Tim Accurate memberi `orderClosed` untuk `sales-order/manual-close-order.do`. Di `sales-order/save.do` field itu **diabaikan diam-diam** (`s:true`, SO tidak tertutup);
+  yang berlaku di `save.do` adalah `manualClosed`. Uji nyata per endpoint, jangan salin nama field lintas endpoint.
+- Key batch yang BUKAN Varian katalog (`sales_order_close`) lolos dari mekanisme yang diturunkan dari katalog: scope worker hanya menuntut baseline, klaim trial
+  tidak mencatat barisnya. Satu peta `MODULE_SCOPE_ALIAS` (`accurate-scopes.ts`) kini dipakai `scopesForModules` dan `settleTrialUsage`. Key batch non-katalog berikutnya
+  WAJIB ditambahkan ke peta itu dan ditelusuri pemakaian `import_batches.module` generik lainnya.
+- Skrip uji yang meng-import `workers/index.ts` menyalakan worker penuh (`main()` saat import). Pakai fungsi `lib/` langsung.
+
+## 2026-12-04 — Dua kolom Excel ke field yang sama: kolom kedua diam-diam diabaikan (Fase 230)
+**Gejala (ditemukan saat merancang, belum terjadi di produksi):** Format_JV_v4.1 pelanggan punya "Classification 1" (R) DAN "Kategori Keuangan 1" (AF);
+setelah alias v1 ditambahkan, keduanya auto-suggest ke `attribut1`. Builder memakai `columnOf` (kolom PERTAMA yang dipetakan) → isi kolom kedua hilang tanpa galat.
+**Fix (Jurnal Umum):** `columnsOf` + `firstValueOf` — nilai pertama yang terisi dari semua kolom yang dipetakan. **Modul lain masih memakai pola `columnOf`**:
+bila menambah alias yang bisa bertabrakan dengan kolom yang sudah ada, terapkan pola yang sama di modul itu.
+Juga: spec Accurate lagi-lagi tidak mencantumkan `charField/numericField/dateField` (kini juga `journal-voucher/save.do`) padahal diterima — uji nyata dulu (lihat 2026-09-09).
+
 ## 2026-12-01 — Data kerja "hilang" setelah ganti langganan (Fase 227, ADR-0056)
 - **Gejala:** client trial diberi akses baru, Formula AutoProduksi tidak tampil, tetapi import ditolak "Nama formula sudah dipakai".
 - **Akar masalah:** data disaring `subscription_id`, padahal ganti akses membuat baris langganan baru. Cek nama sudah per Data Usaha, jadi keduanya bertentangan. Pola sama di riwayat/detail/retry/batal semua modul import dan lookup faktur lama PI/SI. Desain "1 Data Usaha" (Fase 108-110) tidak diterapkan ke filter data yang sudah ada.
@@ -6529,3 +6544,13 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Temuan (uji nyata Accurate dev):** `detailDownPayment` dengan `paymentAmount: 0` membuat faktur tersimpan TANPA memotong DP (tanpa galat); `invoiceNumber` kosong di Pembelian membuat Accurate error 500 generik ("Upsss…"). Update faktur (`save.do` dengan `id`) menambah pemakaian DP, tidak menggantikan.
 - **Aturan:** validasi pasangan DP (nomor+nilai>0, tanpa duplikat) di Facport SEBELUM menyentuh Accurate; jalur append menolak DP. Jangan percaya Accurate menolak input janggal — uji nilai batas (0/kosong) lewat uji nyata.
 - **Sampingan:** skrip pembersihan DB dev di memori usang (tabel baru `member_seats`, `autoproduksi_*`, `conversion_logs`, `subscription_renewals`, `ownership_transfers` punya FK tanpa cascade; anonimisasi menghasilkan user `@anonymized.invalid`) — pembersihan dilakukan lewat SQL satu transaksi dengan urutan hapus baru; suite menghasilkan ±1800 user uji per run.
+
+## 2026-12-03 — Riset kecepatan v1 vs v2: sepuluh dugaan gugur satu per satu; jangan menyimpulkan dari hipotesis
+- **Konteks:** pengguna FAC Institute menolak pindah ke v2 ("lebih lambat"). Riset: kode v1 dibaca, v1 dijalankan lokal, v1 vs v2 diukur di Accurate dev yang sama, data produksi dibaca lewat query baca-saja. Ringkasan lengkap → `architecture-import-capacity.md` § 18.
+- **Aturan 1 — selisih `processed_at` per batch menyertakan jeda Retry.** Sales Invoice 441 baris tampak 2,4 baris/dtk, padahal 31,7 dtk + Retry 8,6 dtk dengan jeda ±157 dtk di antaranya. Cek dulu rentang waktu mulai–selesai atau log "Import batch selesai" (`durationMs`) sebelum menyebut batch lambat.
+- **Aturan 2 — modul cepat dibatasi `withAccurateRateLimit` (8 request/dtk), bukan server/paralel.** Sales Receipt `save.do` 113 ms → batch besar mentok ±8 baris/dtk; uji lokal Sales Return paralel 4 juga mentok di 8/dtk. Menaikkan paralel atau spesifikasi server tidak menolong.
+- **Aturan 3 — uji kecepatan harus memakai data beragam.** Uji pertama memakai satu barang + satu pelanggan sehingga cache menyembunyikan permintaan tambahan; hipotesis "lookup per barang" baru bisa diuji dengan 40 barang + 8 pelanggan berbeda (hasilnya: 1,0 request/retur, hipotesis gugur).
+- **Aturan 4 — JANGAN menjalankan worker penuh di mesin dev.** `.env` dev berisi kunci Resend asli dan antrean dev menyimpan ±5.300 job `send-email` tertunda. Uji jalur penuh memakai salinan sementara worker yang hanya mendaftarkan `IMPORT_TO_ACCURATE` (hapus setelah uji).
+- **Aturan 5 — klaim awal yang salah:** "v1 memakai 5 worker paralel" dan "bulk-save mungkin penyebabnya" keduanya salah (mode slave tidak terbukti dipakai; `bulk-save.do` sama lajunya dengan `save.do` serial karena Accurate memproses isi bulk berurutan). Kesimpulan kecepatan hanya boleh keluar setelah ada angka dari kondisi yang sama.
+- **Aturan 6 — celah observabilitas:** log hanya mencatat request `save`/lambat/gagal, jadi jumlah request per batch dan permintaan non-simpan yang cepat tak terlihat; log kontainer hilang tiap deploy sehingga batch sebelum deploy tak bisa dianalisis ulang. Query diagnosa produksi: baca-saja, tanpa data pribadi (ganti angka di pesan galat dengan `#` lewat `regexp_replace`).
+- **Terbuka:** Sales Return produksi ±3,2 dok/dtk vs dev ±8 belum terjelaskan; `findDataClassificationByName` tidak di-cache antar dokumen (+1 request per kolom Kategori Keuangan terisi); usulan pencatatan request per batch. Semua menunggu persetujuan user.

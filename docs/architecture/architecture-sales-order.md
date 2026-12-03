@@ -116,11 +116,16 @@ Sama seperti semua modul baru lain sejak Fase 90 — `Branch Name` WAJIB
 divalidasi non-kosong di Facport SEBELUM kirim ke Accurate. Perlu
 diverifikasi ulang lewat test call nyata saat eksekusi.
 
+## Fase 231 (2026-12-04) — Tutup Pesanan
+Diminta pelanggan 2026-12-04. Uji nyata: `save.do` + `manualClosed: true` → SO langsung Ditutup; `save.do` + `orderClosed` DIABAIKAN diam-diam
+(`orderClosed` hanya untuk `manual-close-order.do`). (A) kolom "Tutup Pesanan" (field `orderClosed` → `manualClosed`) — Ya/Tidak, nilai lain galat.
+(B) halaman "Tutup Pesanan Penjualan" (`/sales-order/close/import`, batch modul `sales_order_close`, digerbang langganan Sales Order, alias scope
+`sales_order_close → sales_order` di `scopesForModules`): unggah daftar No SO → `manual-close-order.do` `{number, orderClosed}`; kosong/Ya = tutup,
+Tidak = buka; "sudah ditutup" = sukses; tanpa Batal Import.
+Detail & bukti → `docs/phases/phase-231-sales-order-tutup-pesanan.md`.
+
 ## Known Limitations / Butuh Konfirmasi Saat Eksekusi
-- `manual-close-order.do` (endpoint terpisah, "tutup SO manual" tanpa
-  full invoice) ADA di spec tapi TIDAK diminta client — sengaja tidak
-  masuk scope fase ini (mirror keputusan sama di Purchase Order § Fase
-  119).
+- ~~`manual-close-order.do` tidak diminta client~~ — DIMINTA 2026-12-04, lihat § Fase 231 di atas.
 - `bulk-save.do` ADA tapi project ini KONSISTEN pakai `save.do` per-grup.
 - Parsing `salesmanListNumber` dari string "separate with comma" perlu
   ditentukan delimiter exact (koma + spasi opsional?) saat eksekusi.

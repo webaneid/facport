@@ -3,6 +3,7 @@ import { withAccurateRateLimit } from "./accurate-rate-limiter";
 import type { AccurateSessionContext } from "./accurate-session";
 import { accurateFetch } from "./accurate-http";
 import { runExclusive } from "./keyed-lock";
+import { lookupCacheGet, lookupCacheSet } from "./accurate-lookup-cache";
 
 // § Fase 68 — ditemukan 2026-09-08 (client retest Sales Invoice, error
 // Accurate "Kategori Keuangan TES 1 tidak ditemukan atau sudah
@@ -62,24 +63,41 @@ export function isPermissionDenied(err: AccurateApiError): boolean {
 // (dataClassification1Name -> index 1, dst) — Accurate memisahkan
 // Kategori Keuangan per slot, nama yang sama di slot berbeda dianggap
 // record BEDA.
+// § Fase 229 (riset kecepatan v1 vs v2, architecture-import-capacity.md § 18–19) — dulu dedupe hanya di dalam SATU dokumen (`seen` di `ensure*DataClassifications`),
+// sehingga dokumen berikutnya dalam batch yang sama mencari ulang nilai yang sudah ditemukan (+1 `list.do` per nilai per dokumen). Kini hasil POSITIF disimpan per sesi
+// Accurate (aturan Fase 215, `accurate-lookup-cache.ts`): hanya "sudah ada / baru dibuat / Accurate bilang sudah ada"; ditolak hak akses atau galat → TIDAK disimpan.
+// `null` di cache = terbukti ada tetapi id tidak diketahui (jawaban "Sudah ada data lain"). Nilai balik tidak dipakai pemanggil mana pun (hanya efek sampingnya).
+const classificationKey = (index: number, name: string) => `${index}|${String(name).trim()}`; // huruf kecil oleh cache; cocok dengan pencocokan nama di `findDataClassificationByName`
+
 export async function findOrCreateDataClassification(
   ctx: AccurateSessionContext,
   index: number,
   name: string,
 ): Promise<{ id: number; name: string } | undefined> {
-  return runExclusive(`${ctx.session}|classification|${index}|${String(name).trim().toLowerCase()}`, () => findOrCreateDataClassificationImpl(ctx, index, name));
+  const key = classificationKey(index, name);
+  const hit = lookupCacheGet<DataClassificationResult | null>(ctx, "classification", key);
+  if (hit !== undefined) return hit ?? undefined;
+  return runExclusive(`${ctx.session}|classification|${index}|${String(name).trim().toLowerCase()}`, async () => {
+    const again = lookupCacheGet<DataClassificationResult | null>(ctx, "classification", key);
+    if (again !== undefined) return again ?? undefined; // pemanggil serentak dengan nilai sama menunggu satu pencarian
+    const outcome = await findOrCreateDataClassificationImpl(ctx, index, name);
+    if (outcome.known) lookupCacheSet<DataClassificationResult | null>(ctx, "classification", key, outcome.value ?? null);
+    return outcome.value;
+  });
 }
+
+type ClassificationOutcome = { value: DataClassificationResult | undefined; known: boolean };
 
 async function findOrCreateDataClassificationImpl(
   ctx: AccurateSessionContext,
   index: number,
   name: string,
-): Promise<{ id: number; name: string } | undefined> {
+): Promise<ClassificationOutcome> {
   const existing = await findDataClassificationByName(ctx, index, name);
-  if (existing) return existing;
+  if (existing) return { value: existing, known: true };
 
   try {
-    return await withAccurateRateLimit(async () => {
+    const created = await withAccurateRateLimit(async () => {
       const res = await accurateFetch(`${ctx.host}/accurate/api/data-classification/save.do`, {
         method: "POST",
         headers: {
@@ -91,6 +109,7 @@ async function findOrCreateDataClassificationImpl(
       });
       return parseAccurateSaveEnvelope<DataClassificationResult>(res);
     });
+    return { value: created, known: true };
   } catch (err) {
     // § Fase 72 — kalau lookup di atas GAGAL mengenali record yang
     // ternyata sudah ada (§ komentar `findDataClassificationByName`),
@@ -101,14 +120,14 @@ async function findOrCreateDataClassificationImpl(
     // cuma butuh efek sampingnya, § workers/index.ts), jadi aman
     // diamkan di sini alih-alih menggagalkan seluruh baris/faktur.
     if (err instanceof AccurateApiError && /sudah ada data lain/i.test(err.message)) {
-      return undefined;
+      return { value: undefined, known: true }; // § Fase 229 — Accurate sendiri menyatakan kategori ADA → aman dicatat positif
     }
     // § Laporan client 2026-11-06 — akun OPERATOR/User Tambahan tanpa hak "Buat Kategori Keuangan" di Accurate: pembuatan ditolak ("Anda tidak memiliki hak Buat
     // Kategori Keuangan") dan SELURUH faktur ikut gagal, padahal kategori sudah ada (admin bisa). Langkah ini hanya PELENGKAP (nilai balik tidak dipakai pemanggil):
     // dokumen yang dikirim TIDAK berubah. Ditolak karena HAK AKSES → lanjut kirim faktur; Accurate sendiri memvalidasi kategori saat `save.do` dan bila benar-benar
     // tidak ada menolak dengan pesannya ("Kategori Keuangan X tidak ditemukan atau sudah dihapus") — galat sungguhan tidak tertutup.
     if (err instanceof AccurateApiError && isPermissionDenied(err)) {
-      return undefined;
+      return { value: undefined, known: false }; // § Fase 229 — keberadaan belum terbukti → JANGAN dicache
     }
     throw err;
   }
