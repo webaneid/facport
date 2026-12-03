@@ -139,18 +139,16 @@ benar-benar dibangun — dikoreksi juga di dokumen itu).
 - **Standard Cost diisi manual** (bukan auto-pull dari harga beli Accurate)
   — sesuai contoh client sendiri di simulasi ("Nilai dimasukan manual").
   Auto-pull adalah enhancement lanjutan, bukan Fase 1.
-- **Trial row budget TIDAK ditegakkan** untuk AutoProduksi di Fase 1 (beda
-  dari `checkTrialRowBudget`/`checkAndRecordConversionRowBudget` yang
-  dipakai Facport/Konverter) — belum ada kejelasan bisnis soal satuan
-  kuota yang masuk akal untuk modul ini (per-entry? per-kg bahan baku?).
-  Dicatat sebagai known limitation, follow-up terpisah kalau dibutuhkan.
+- ~~Trial row budget TIDAK ditegakkan~~ — **Fase 232, ADR-0057 (2026-12-04):** trial AutoProduksi = maks **3 formula** (total pernah dibuat,
+  manual + Import Formula, `subscriptions.trial_formulas_created`); baris Import Formula TIDAK memotong kuota baris; **1 Input Produksi manual =
+  1 baris kuota** (`autoproduksi_production_entries.source = 'manual'`; entri asal Import Produksi Excel = `'import'`, kuotanya lewat
+  `import_batch_rows`); database Accurate ikut diklaim di buku besar trial.
 
 ## Known Limitations (di luar scope Fase 1, dicatat sengaja)
 - ~~Excel bulk input ("Kirim Dengan Excel")~~ — **Done, § "Import Formula & Import Produksi (Excel)" di bawah.**
 - Harga Beli bahan baku otomatis dari Accurate (`item/list.do` sudah
   endpoint baseline, gampang ditambah) — enhancement lanjutan.
-- Trial row budget belum ditegakkan (lihat di atas) — evaluasi ditunda
-  eksplisit oleh user 2026-09-29 (§ `project_autoproduksi_trial_maxrows_pending`).
+- ~~Trial row budget belum ditegakkan~~ — selesai Fase 232 (ADR-0057), lihat di atas.
 - ~~Live-search Accurate (Item/Akun/Cabang) dari form~~ — **Fase 163,
   ADR-0039 (Done, 2026-09-29)**: `GET /accurate/items/search`,
   `GET /accurate/glaccounts/search` — pola PERTAMA di Facport, panggilan

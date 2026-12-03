@@ -209,6 +209,9 @@ export const autoproduksiProductionEntries = pgTable(
     projectNo: varchar("project_no", { length: 50 }),
     departmentName: varchar("department_name", { length: 100 }),
     status: varchar("status", { length: 20 }).notNull().default("pending"), // pending -> processing -> success | failed
+    // § Fase 232 — asal entri: "manual" (form Input Produksi, dihitung kuota trial 1 entri = 1 baris) | "import" (Import Produksi Excel; kuotanya
+    // sudah dihitung lewat import_batch_rows, JANGAN dihitung dua kali). Entri lama = "manual" (production 2026-12-04: 0 entri milik trial).
+    source: varchar("source", { length: 10 }).notNull().default("manual"),
     accurateTransactionId: varchar("accurate_transaction_id", { length: 100 }),
     // § evaluasi client 2026-10-03 — nomor penyesuaian yang terbaca manusia (`number` dari save.do),
     // ditampilkan di Riwayat; `accurateTransactionId` tetap id internal numerik. NULL untuk entry lama.

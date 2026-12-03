@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import { auth } from "../lib/auth";
 import { db } from "../lib/db";
-import { user as userTable, roles, userRoles, plans, subscriptions, autoproduksiFormulas, autoproduksiFormulaItems, autoproduksiProductionEntries } from "../db/schema";
+import { user as userTable, roles, userRoles, plans, subscriptions, autoproduksiFormulas, autoproduksiFormulaItems, autoproduksiProductionEntries, settings } from "../db/schema";
+import { TRIAL_MAX_ROWS_SETTING_KEY, TRIAL_MAX_FORMULAS } from "../lib/trial";
 import { autoproduksiRoute } from "./autoproduksi.route";
 import { createTestDataUsaha } from "../lib/test-fixtures";
 
@@ -959,5 +960,59 @@ describe("GET /autoproduksi/formulas/export", () => {
   test("tidak bentrok dengan GET /formulas/:id (rute 'export' bukan UUID)", async () => {
     const owner = await createProvisionedUser(`ap-export-route-${runId}@test.local`);
     expect((await get(owner.cookie)).status).toBe(200);
+  });
+});
+
+// § Fase 232, ADR-0057 — trial AutoProduksi: maks 3 formula (total pernah dibuat), 1 Input Produksi manual = 1 baris kuota.
+describe("Fase 232 — trial AutoProduksi", () => {
+  const post = (cookie: string, path: string, body: unknown) =>
+    testApp.handle(new Request(`http://localhost${path}`, { method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+
+  test("formula ke-4 ditolak TRIAL_FORMULA_LIMIT_EXCEEDED, juga setelah formula lama dihapus", async () => {
+    const owner = await createProvisionedUser(`ap-trial-formula-${runId}@test.local`);
+    await db.update(subscriptions).set({ isTrial: true }).where(eq(subscriptions.id, owner.subscriptionId));
+    const ids: string[] = [];
+    for (let i = 0; i < TRIAL_MAX_FORMULAS; i++) {
+      const res = await post(owner.cookie, "/autoproduksi/formulas", { ...validFormulaBody, name: `Trial F${i}` });
+      expect(res.status).toBe(200);
+      ids.push(((await res.json()) as { formula: { id: string } }).formula.id);
+    }
+    const fourth = await post(owner.cookie, "/autoproduksi/formulas", { ...validFormulaBody, name: "Trial F4" });
+    expect(fourth.status).toBe(400);
+    expect(await fourth.json()).toEqual({ code: "TRIAL_FORMULA_LIMIT_EXCEEDED", remaining: 0, max: TRIAL_MAX_FORMULAS });
+
+    const del = await testApp.handle(new Request(`http://localhost/autoproduksi/formulas/${ids[0]}`, { method: "DELETE", headers: { cookie: owner.cookie } }));
+    expect(del.status).toBe(200);
+    const afterDelete = await post(owner.cookie, "/autoproduksi/formulas", { ...validFormulaBody, name: "Trial F5" });
+    expect(afterDelete.status).toBe(400);
+    const remaining = await db.select().from(autoproduksiFormulas).where(eq(autoproduksiFormulas.dataUsahaId, owner.dataUsahaId));
+    expect(remaining).toHaveLength(TRIAL_MAX_FORMULAS - 1);
+  });
+
+  test("Input Produksi manual memakai 1 baris kuota per entri; kuota habis → 400 TRIAL_ROW_LIMIT_EXCEEDED, entri tidak dibuat", async () => {
+    const [prev] = await db.select().from(settings).where(eq(settings.key, TRIAL_MAX_ROWS_SETTING_KEY));
+    await db.insert(settings).values({ key: TRIAL_MAX_ROWS_SETTING_KEY, value: 2, group: "data" }).onConflictDoUpdate({ target: settings.key, set: { value: 2 } });
+    try {
+      const owner = await createProvisionedUser(`ap-trial-entry-${runId}@test.local`);
+      await db.update(subscriptions).set({ isTrial: true }).where(eq(subscriptions.id, owner.subscriptionId));
+      const { formula } = (await (await post(owner.cookie, "/autoproduksi/formulas", validFormulaBody)).json()) as { formula: { id: string } };
+      const entry = { formulaId: formula.id, producedQty: 1, transDate: "2026-12-04" };
+      expect((await post(owner.cookie, "/autoproduksi/production-entries", entry)).status).toBe(200);
+      expect((await post(owner.cookie, "/autoproduksi/production-entries", entry)).status).toBe(200);
+      const third = await post(owner.cookie, "/autoproduksi/production-entries", entry);
+      expect(third.status).toBe(400);
+      expect(((await third.json()) as { code: string }).code).toBe("TRIAL_ROW_LIMIT_EXCEEDED");
+      const rows = await db.select().from(autoproduksiProductionEntries).where(eq(autoproduksiProductionEntries.subscriptionId, owner.subscriptionId));
+      expect(rows).toHaveLength(2);
+      expect(rows.every((r) => r.source === "manual")).toBe(true);
+    } finally {
+      if (prev) await db.update(settings).set({ value: prev.value }).where(eq(settings.key, TRIAL_MAX_ROWS_SETTING_KEY));
+      else await db.delete(settings).where(eq(settings.key, TRIAL_MAX_ROWS_SETTING_KEY));
+    }
+  });
+
+  test("langganan berbayar: formula ke-4 tetap boleh", async () => {
+    const owner = await createProvisionedUser(`ap-paid-formula-${runId}@test.local`);
+    for (let i = 0; i < TRIAL_MAX_FORMULAS + 1; i++) expect((await post(owner.cookie, "/autoproduksi/formulas", { ...validFormulaBody, name: `Paid F${i}` })).status).toBe(200);
   });
 });

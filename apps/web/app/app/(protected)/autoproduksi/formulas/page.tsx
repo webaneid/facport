@@ -20,6 +20,7 @@ import { parseQuantityInput } from "@/lib/parse-quantity";
 import { IntermediaryAccountFormDialog, type IntermediaryAccount } from "@/components/autoproduksi/intermediary-account-form-dialog";
 import { SearchableField } from "@/components/autoproduksi/searchable-accurate-field";
 import { UnitField, type ItemUnit } from "@/components/autoproduksi/unit-field";
+import { describeImportActionError } from "@/lib/import-error-message";
 
 // § Fase 159, architecture-autoproduksi.md — modul PERTAMA Facport yang
 // form-based (BUKAN Excel-upload seperti 23 modul lain). Formula (BOM):
@@ -278,9 +279,11 @@ function FormulaFormDialog({ formulaId, onSaved }: { formulaId?: string; onSaved
     const res = formulaId ? await api.autoproduksi.formulas({ id: formulaId }).put(body) : await api.autoproduksi.formulas.post(body);
     setSubmitting(false);
     if (res.error) {
-      const value = res.error.value as { code?: string; itemNo?: string; unitName?: string; availableUnits?: string[] } | undefined;
+      const value = res.error.value as { code?: string; itemNo?: string; unitName?: string; availableUnits?: string[]; remaining?: number; max?: number } | undefined;
       setError(
-        value?.code === "FORMULA_NAME_TAKEN"
+        value?.code === "TRIAL_FORMULA_LIMIT_EXCEEDED" || value?.code?.startsWith("TRIAL_DATABASE") || value?.code === "TRIAL_SUBSCRIPTION_BOUND"
+          ? describeImportActionError(value, "Gagal menyimpan formula.")
+          : value?.code === "FORMULA_NAME_TAKEN"
           ? "Nama formula sudah dipakai di Data Usaha ini. Gunakan nama lain."
           : value?.code === "STANDARD_COST_REQUIRED"
           ? "Formula tanpa Bahan Baku wajib mengisi Standard Cost (lebih dari 0)."

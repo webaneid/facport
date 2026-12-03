@@ -42,6 +42,7 @@ const baseEntry: ProductionEntry = {
   userId: "user-1",
   dataUsahaId: "du-1",
   subscriptionId: "sub-1",
+  source: "manual",
   formulaId: "formula-1",
   producedQty: "1",
   transDate: "2026-09-28",

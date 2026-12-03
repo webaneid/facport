@@ -1,7 +1,7 @@
-import { eq, and, count, sum } from "drizzle-orm";
+import { eq, and, count, sum, inArray, notInArray, isNull, sql } from "drizzle-orm";
 import { db } from "./db";
-import { ensureTrialClaims } from "./trial-claims";
-import { subscriptions, auditLogs, settings, importBatches, importBatchRows, conversionLogs } from "../db/schema";
+import { ensureTrialClaims, TRIAL_UNCOUNTED_BATCH_MODULES } from "./trial-claims";
+import { subscriptions, auditLogs, settings, importBatches, importBatchRows, conversionLogs, autoproduksiProductionEntries, trialClaims } from "../db/schema";
 
 // § Fase 43 — trial gratis per modul (self-service, 1x seumur hidup per
 // modul per user). Dibatasi jumlah BARIS berhasil-import (bukan durasi
@@ -82,6 +82,34 @@ export type TrialBudgetResult =
       body: { code: string; remaining?: number; max?: number };
     };
 
+/**
+ * § Fase 232 — pemakaian kuota baris langganan trial, DIHITUNG SAMA di rute (konfirmasi/Retry/Input Produksi) dan worker (cek ulang di awal job):
+ * - `done`  = baris sukses yang masih ada (semua modul import KECUALI `TRIAL_UNCOUNTED_BATCH_MODULES`) + Input Produksi manual sukses;
+ * - `reserved` = baris yang SUDAH dikonfirmasi tetapi belum selesai (`pending` DAN `failed` di batch `processing` — worker memproses keduanya, jadi
+ *   baris gagal yang di-Retry ikut terhitung, audit Fase 232 High) + Input Produksi manual `pending/processing`.
+ *   Tanpa ini, beberapa batch yang dikonfirmasi berurutan sebelum worker berjalan sama-sama lolos (celah A audit 2026-12-04).
+ */
+async function liveTrialUsage(subscriptionId: string): Promise<{ done: number; reserved: number }> {
+  const countedBatch = and(eq(importBatches.subscriptionId, subscriptionId), notInArray(importBatches.module, [...TRIAL_UNCOUNTED_BATCH_MODULES]));
+  const [success] = await db
+    .select({ n: count() })
+    .from(importBatchRows)
+    .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
+    .where(and(countedBatch, eq(importBatchRows.status, "success")));
+  const [queued] = await db
+    .select({ n: count() })
+    .from(importBatchRows)
+    .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
+    .where(and(countedBatch, eq(importBatches.status, "processing"), inArray(importBatchRows.status, ["pending", "failed"])));
+  const manual = and(eq(autoproduksiProductionEntries.subscriptionId, subscriptionId), eq(autoproduksiProductionEntries.source, "manual"));
+  const [manualDone] = await db.select({ n: count() }).from(autoproduksiProductionEntries).where(and(manual, eq(autoproduksiProductionEntries.status, "success")));
+  const [manualQueued] = await db
+    .select({ n: count() })
+    .from(autoproduksiProductionEntries)
+    .where(and(manual, inArray(autoproduksiProductionEntries.status, ["pending", "processing"])));
+  return { done: (success?.n ?? 0) + (manualDone?.n ?? 0), reserved: (queued?.n ?? 0) + (manualQueued?.n ?? 0) };
+}
+
 export async function checkTrialRowBudget(subscriptionId: string, additionalRows: number): Promise<TrialBudgetResult> {
   const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId));
   if (!subscription || !subscription.isTrial) return { ok: true };
@@ -94,20 +122,75 @@ export async function checkTrialRowBudget(subscriptionId: string, additionalRows
     return { ok: false, remaining: 0, max: maxRows, status: claim.status, body: { code: claim.code } };
   }
 
-  // Pemakaian = yang terbesar antara counter permanen (tahan purge) dan hitungan langsung baris sukses yang masih ada.
-  const [rowCountResult] = await db
-    .select({ successCount: count() })
-    .from(importBatchRows)
-    .innerJoin(importBatches, eq(importBatchRows.batchId, importBatches.id))
-    .where(and(eq(importBatches.subscriptionId, subscriptionId), eq(importBatchRows.status, "success")));
-  const liveCount = rowCountResult?.successCount ?? 0;
-  const usedCount = Math.max(liveCount, claim.kind === "ok" ? claim.usedRows : 0);
+  // Pemakaian = yang terbesar antara counter permanen (tahan purge) dan hitungan langsung baris sukses yang masih ada, DITAMBAH baris yang sudah dipesan (Fase 232).
+  const live = await liveTrialUsage(subscriptionId);
+  const usedCount = Math.max(live.done, claim.kind === "ok" ? claim.usedRows : 0) + live.reserved;
 
   const remaining = Math.max(0, maxRows - usedCount);
   if (usedCount + additionalRows > maxRows) {
     return { ok: false, remaining, max: maxRows, status: 400, body: { code: "TRIAL_ROW_LIMIT_EXCEEDED", remaining, max: maxRows } };
   }
   return { ok: true };
+}
+
+/**
+ * § Fase 232 lapis 2 — dipanggil worker di awal job import langganan trial. Konfirmasi yang benar-benar bersamaan bisa lolos pemeriksaan rute
+ * (selisih milidetik); di sini semua baris yang sudah dipesan (termasuk batch ini) dibandingkan batas. TIDAK membuat klaim (sudah dibuat rute).
+ */
+export async function isTrialRowQuotaExceeded(subscriptionId: string): Promise<boolean> {
+  const [subscription] = await db.select({ isTrial: subscriptions.isTrial }).from(subscriptions).where(eq(subscriptions.id, subscriptionId));
+  if (!subscription?.isTrial) return false;
+  const maxRows = await getTrialMaxRows(db);
+  const [settled] = await db
+    .select({ n: sum(trialClaims.rowsUsed) })
+    .from(trialClaims)
+    .where(and(eq(trialClaims.subscriptionId, subscriptionId), isNull(trialClaims.releasedAt)));
+  const live = await liveTrialUsage(subscriptionId);
+  return Math.max(live.done, Number(settled?.n ?? 0)) + live.reserved > maxRows;
+}
+
+export const TRIAL_ROW_QUOTA_EXCEEDED_MESSAGE =
+  "Kuota baris trial terlampaui (ada import lain yang dikonfirmasi bersamaan). Baris ini tidak dikirim ke Accurate — berlangganan untuk melanjutkan.";
+
+// § Fase 232, ADR-0057 — trial AutoProduksi: maksimal formula yang PERNAH dibuat selama trial (manual + Import Formula). Formula bebas = berlangganan.
+export const TRIAL_MAX_FORMULAS = 3;
+export const TRIAL_FORMULA_LIMIT_MESSAGE = `Trial AutoProduksi dibatasi ${TRIAL_MAX_FORMULAS} formula. Berlangganan untuk membuat formula lebih banyak.`;
+
+export class TrialFormulaLimitError extends Error {
+  constructor() {
+    super(TRIAL_FORMULA_LIMIT_MESSAGE);
+    this.name = "TrialFormulaLimitError";
+  }
+}
+
+/** Pemeriksaan awal (rute) sebelum membuat `count` formula: klaim database trial + sisa jatah formula. Penegakan atomik ada di `consumeTrialFormula`. */
+export async function checkTrialFormulaBudget(subscriptionId: string, formulaCount: number): Promise<TrialBudgetResult> {
+  const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId));
+  if (!subscription || !subscription.isTrial) return { ok: true };
+  const claim = await ensureTrialClaims(subscription);
+  if (claim.kind === "blocked") {
+    return { ok: false, remaining: 0, max: TRIAL_MAX_FORMULAS, status: claim.status, body: { code: claim.code } };
+  }
+  const remaining = Math.max(0, TRIAL_MAX_FORMULAS - subscription.trialFormulasCreated);
+  if (formulaCount > remaining) {
+    return { ok: false, remaining, max: TRIAL_MAX_FORMULAS, status: 400, body: { code: "TRIAL_FORMULA_LIMIT_EXCEEDED", remaining, max: TRIAL_MAX_FORMULAS } };
+  }
+  return { ok: true };
+}
+
+/**
+ * Pakai 1 jatah formula trial DI DALAM transaksi insert formula (atomik: dua permintaan bersamaan tidak bisa melewati batas; formula gagal disimpan =
+ * jatah ikut dibatalkan bersama rollback). Langganan bukan trial: tidak melakukan apa pun. Jatah habis: lempar `TrialFormulaLimitError`.
+ */
+export async function consumeTrialFormula(tx: Tx, subscriptionId: string): Promise<void> {
+  const [subscription] = await tx.select({ isTrial: subscriptions.isTrial }).from(subscriptions).where(eq(subscriptions.id, subscriptionId));
+  if (!subscription?.isTrial) return;
+  const updated = await tx
+    .update(subscriptions)
+    .set({ trialFormulasCreated: sql`${subscriptions.trialFormulasCreated} + 1` })
+    .where(and(eq(subscriptions.id, subscriptionId), sql`${subscriptions.trialFormulasCreated} < ${TRIAL_MAX_FORMULAS}`))
+    .returning({ id: subscriptions.id });
+  if (updated.length === 0) throw new TrialFormulaLimitError();
 }
 
 // § Fase 150, ADR-0038 poin 5, architecture-konverter.md § "Trial — Kuota Baris, Ditegakkan Server" — TWIN

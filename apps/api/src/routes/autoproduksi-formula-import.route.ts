@@ -8,9 +8,18 @@ import { subscriptionGatePlugin } from "../lib/subscription-gate";
 import { ownsDataUsaha } from "../lib/data-usaha";
 import { parseExcelBuffer, generateTemplateBuffer, generateFailedRowsBuffer, sanitizeFilenamePart } from "../lib/excel";
 import { buildDataCheck } from "../lib/data-check";
-import { autoproduksiFormulaMapping, autoproduksiFormulaRowError } from "../lib/import-mapping/autoproduksi-formula.mapping";
+import { autoproduksiFormulaMapping, autoproduksiFormulaRowError, groupAutoproduksiFormulaRows } from "../lib/import-mapping/autoproduksi-formula.mapping";
 import { autoproduksiFormulaTemplateGuide } from "../lib/import-mapping/template-guide";
-import { checkTrialRowBudget } from "../lib/trial";
+import { checkTrialFormulaBudget } from "../lib/trial";
+
+/** § Fase 232 — jumlah formula (grup) di baris batch dengan status tertentu = jumlah formula yang akan dibuat (pemeriksaan jatah trial). */
+async function countFormulaGroups(batchId: string, statuses: string[], columnMapping: Record<string, string>): Promise<number> {
+  const rows = await db
+    .select({ id: importBatchRows.id, rawData: importBatchRows.rawData })
+    .from(importBatchRows)
+    .where(and(eq(importBatchRows.batchId, batchId), inArray(importBatchRows.status, statuses)));
+  return groupAutoproduksiFormulaRows(rows.map((r) => ({ id: r.id, rawData: r.rawData as Record<string, unknown> })), columnMapping).length;
+}
 import { batchesInScope, batchInScope } from "../lib/data-scope";
 
 const ALLOWED_MIME = [
@@ -162,7 +171,8 @@ export const autoproduksiFormulaImportRoute = new Elysia()
       }
 
       // § Formula TIDAK memanggil Accurate — tidak ada checkSubscriptionScopes di sini (berbeda dari 24 modul lain).
-      const budgetCheck = await checkTrialRowBudget(subscription.id, batch.totalRows);
+      // § Fase 232, ADR-0057 — trial: Import Formula TIDAK memakai kuota baris; dibatasi jumlah formula (grup) yang akan dibuat.
+      const budgetCheck = await checkTrialFormulaBudget(subscription.id, await countFormulaGroups(batch.id, ["pending"], body.columnMapping));
       if (!budgetCheck.ok) {
         set.status = budgetCheck.status;
         return budgetCheck.body;
@@ -248,21 +258,28 @@ export const autoproduksiFormulaImportRoute = new Elysia()
         return { code: "BATCH_NOT_FOUND" };
       }
 
+      if (batch.status === "processing") {
+        set.status = 409;
+        return { code: "BATCH_BUSY" };
+      }
+
       const pendingOrFailed = await db
         .select()
         .from(importBatchRows)
         .where(and(eq(importBatchRows.batchId, batch.id), inArray(importBatchRows.status, ["pending", "failed"])));
 
-      const budgetCheck = await checkTrialRowBudget(subscription.id, pendingOrFailed.length);
+      const budgetCheck = await checkTrialFormulaBudget(
+        subscription.id,
+        groupAutoproduksiFormulaRows(
+          pendingOrFailed.map((r) => ({ id: r.id, rawData: r.rawData as Record<string, unknown> })),
+          (batch.columnMapping ?? {}) as Record<string, string>,
+        ).length,
+      );
       if (!budgetCheck.ok) {
         set.status = budgetCheck.status;
         return budgetCheck.body;
       }
 
-      if (batch.status === "processing") {
-        set.status = 409;
-        return { code: "BATCH_BUSY" };
-      }
       await db.update(importBatches).set({ status: "processing", completedAt: null, subscriptionId: subscription.id }).where(eq(importBatches.id, batch.id));
       await startQueue();
       await boss.send(JOBS.IMPORT_AUTOPRODUKSI_FORMULA, { batchId: batch.id });

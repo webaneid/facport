@@ -14,6 +14,18 @@ import { JOBS, startQueue } from "../lib/queue";
 import { generateFormulaExportBuffer } from "../lib/autoproduksi-formula-export";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
 
+/** § Fase 232 — `consumeTrialFormula` tanpa melempar: false = jatah formula trial habis (transaksi tetap berjalan, pemanggil mengembalikan galat). */
+async function tryConsumeTrialFormula(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], subscriptionId: string): Promise<boolean> {
+  try {
+    await consumeTrialFormula(tx, subscriptionId);
+    return true;
+  } catch (err) {
+    if (err instanceof TrialFormulaLimitError) return false;
+    throw err;
+  }
+}
+import { checkTrialRowBudget, checkTrialFormulaBudget, consumeTrialFormula, TrialFormulaLimitError, TRIAL_MAX_FORMULAS } from "../lib/trial";
+
 // § Fase 159, architecture-autoproduksi.md — modul PERTAMA Produk
 // AutoProduksi. BEDA dari 23 modul Facport/Konverter lain (SEMUA
 // Excel-upload): ini form-based langsung — user isi Formula/Bahan Baku
@@ -170,9 +182,16 @@ export const autoproduksiRoute = new Elysia()
         return checked.error;
       }
       const body = checked.body;
+      // § Fase 232, ADR-0057 — trial AutoProduksi: maks TRIAL_MAX_FORMULAS formula (total pernah dibuat); pemeriksaan awal + klaim database.
+      const formulaBudget = await checkTrialFormulaBudget(subscription.id, 1);
+      if (!formulaBudget.ok) {
+        set.status = formulaBudget.status;
+        return formulaBudget.body;
+      }
       const formula = await db.transaction(async (tx) => {
         const formulaNumber = await allocateFormulaNumber(tx, subscription.dataUsahaId); // juga mengunci baris Data Usaha → cek nama di bawah bebas race
         if (await isFormulaNameTaken(tx, subscription.dataUsahaId, body.name)) return null;
+        if (!(await tryConsumeTrialFormula(tx, subscription.id))) return "TRIAL_LIMIT" as const;
         const [inserted] = await tx
           .insert(autoproduksiFormulas)
           .values({
@@ -205,6 +224,10 @@ export const autoproduksiRoute = new Elysia()
       if (!formula) {
         set.status = 409;
         return { code: "FORMULA_NAME_TAKEN" };
+      }
+      if (formula === "TRIAL_LIMIT") {
+        set.status = 400;
+        return { code: "TRIAL_FORMULA_LIMIT_EXCEEDED", remaining: 0, max: TRIAL_MAX_FORMULAS };
       }
       return { formula };
     },
@@ -467,6 +490,12 @@ export const autoproduksiRoute = new Elysia()
       if (!resolved.formula.isActive) {
         set.status = 409;
         return { code: "FORMULA_INACTIVE" };
+      }
+      // § Fase 232, ADR-0057 — trial: 1 Input Produksi manual = 1 baris kuota; database Accurate ikut diklaim di buku besar trial.
+      const budgetCheck = await checkTrialRowBudget(subscription.id, 1);
+      if (!budgetCheck.ok) {
+        set.status = budgetCheck.status;
+        return budgetCheck.body;
       }
       // § diminta client 2026-10-03 — Cabang/Gudang yang dikosongkan diisi dari
       // default Pengaturan AutoProduksi; nilai yang TERPAKAI disimpan di entry.

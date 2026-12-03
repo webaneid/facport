@@ -20,6 +20,7 @@ import {
 import { purchaseInvoiceTemplateGuide } from "../lib/import-mapping/template-guide";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
 import { getCancelResult } from "../lib/import-cancel-result";
+import { settleTrialUsage } from "../lib/trial-claims";
 import { batchesInScope, batchInScope, isCancelBlockedByAccurateDb } from "../lib/data-scope";
 
 // § architecture-security.md §8 — validasi tipe + ukuran di schema layer,
@@ -546,6 +547,7 @@ export const purchaseInvoiceImportRoute = new Elysia()
         actorId: user.id,
       });
 
+      await settleTrialUsage(batch.subscriptionId); // § Fase 232 (celah D) — catat pemakaian trial permanen sebelum baris suksesnya ikut terhapus
       await db.delete(importBatches).where(eq(importBatches.id, batch.id));
 
       return { batchId: batch.id, deleted: true };
