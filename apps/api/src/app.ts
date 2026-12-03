@@ -47,6 +47,7 @@ import { adminPromosRoute } from "./routes/admin/promos.route";
 import { purchaseInvoiceImportRoute } from "./routes/purchase-invoice-import.route";
 import { salesInvoiceImportRoute } from "./routes/sales-invoice-import.route";
 import { vendorPayableAccountImportRoute } from "./routes/vendor-payable-account-import.route";
+import { salesOrderCloseImportRoute } from "./routes/sales-order-close-import.route";
 import { purchasePaymentImportRoute } from "./routes/purchase-payment-import.route";
 import { salesReceiptImportRoute } from "./routes/sales-receipt-import.route";
 import { journalVoucherImportRoute } from "./routes/journal-voucher-import.route";
@@ -348,6 +349,7 @@ export const app = new Elysia()
   .use(purchaseInvoiceImportRoute)
   .use(salesInvoiceImportRoute)
   .use(vendorPayableAccountImportRoute)
+  .use(salesOrderCloseImportRoute) // § Fase 231 bagian B
   .use(purchasePaymentImportRoute)
   .use(salesReceiptImportRoute)
   .use(journalVoucherImportRoute)

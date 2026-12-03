@@ -98,7 +98,7 @@ export const ACCURATE_ENDPOINT_REGISTRY: Record<string, ModuleEndpoints> = {
   sales_quotation: { endpoints: ["POST sales-quotation/save.do", "DELETE sales-quotation/delete.do", ...CUSTOMER, ...ITEM, ...CLASSIFICATION] },
   // § Fase 169 — `GET sales-quotation/detail.do` BARU: baris Sales Order dengan "Sales Quot No" terisi dan kolom item kosong diperluas dari
   // isi penawaran (§ architecture-sales-order.md § Fase 169). Scope `sales_quotation_view` WAJIB (keputusan user, bukan opsional).
-  sales_order: { endpoints: ["POST sales-order/save.do", "DELETE sales-order/delete.do", "GET sales-quotation/detail.do", ...CUSTOMER, ...ITEM, ...CLASSIFICATION] },
+  sales_order: { endpoints: ["POST sales-order/save.do", "POST sales-order/manual-close-order.do" /* § Fase 231 — tutup/buka SO (scope sales_order_save, dipakai modul sales_order_close) */, "DELETE sales-order/delete.do", "GET sales-quotation/detail.do", ...CUSTOMER, ...ITEM, ...CLASSIFICATION] },
   // § Fase 170 — `GET sales-invoice/detail.do` BARU: Unit Price (dan diskon baris) retur diambil dari faktur asal bila dikosongkan.
   sales_return: { endpoints: ["POST sales-return/save.do", "DELETE sales-return/delete.do", "GET sales-invoice/detail.do", ...CLASSIFICATION] },
   // § Fase 157 — Delivery Order: TIDAK auto-create customer/item (mirror `receive_item`,

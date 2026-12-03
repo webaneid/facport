@@ -120,6 +120,18 @@ describe("buku besar trial per database + modul", () => {
     expect((await checkTrialRowBudget(sub, 1)).ok).toBe(true);
   });
 
+  // § Fase 231 (audit) — baris "Tutup Pesanan Penjualan" (batch `sales_order_close`) dicatat ke klaim `sales_order`, tidak kembali saat batch dihapus.
+  test("baris sales_order_close tercatat permanen di klaim sales_order", async () => {
+    const a = await mkUser("a231");
+    const sub = await mkSub(a, dbId(231), true, "sales_order");
+    expect((await checkTrialRowBudget(sub, 1)).ok).toBe(true); // buat klaim
+    const batchId = await addSuccessRows(a, sub, "sales_order_close", 4);
+    await settleTrialUsage(sub);
+    await db.delete(importBatches).where(eq(importBatches.id, batchId));
+    const r = await checkTrialRowBudget(sub, 2); // 4 terpakai + 2 > 5
+    expect(r.ok).toBe(false);
+  });
+
   test("tanpa database terpilih: aturan lama (tanpa klaim)", async () => {
     const a = await mkUser("a7");
     const sub = await mkSub(a, null);

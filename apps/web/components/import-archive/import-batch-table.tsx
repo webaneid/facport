@@ -39,6 +39,7 @@ import { DeleteImportDialog as SalesInvoiceDeleteImportDialog } from "@/componen
 import { GenericCancelImportDialog } from "@/components/import-archive/generic-cancel-import-dialog";
 import { api } from "@/lib/api-client";
 import { DeleteImportDialog as VendorPayableAccountDeleteImportDialog } from "@/components/vendor-payable-account/delete-import-dialog";
+import { DeleteImportDialog as SalesOrderCloseDeleteImportDialog } from "@/components/sales-order-close/delete-import-dialog";
 import { DeleteImportDialog as PurchasePaymentDeleteImportDialog } from "@/components/purchase-payment/delete-import-dialog";
 import { DeleteImportDialog as SalesReceiptDeleteImportDialog } from "@/components/sales-receipt/delete-import-dialog";
 import { DeleteImportDialog as JournalVoucherDeleteImportDialog } from "@/components/journal-voucher/delete-import-dialog";
@@ -284,6 +285,9 @@ export function ImportBatchTable({
                   )}
                   {canDelete && batch.module === "vendor_payable_account" && (
                     <VendorPayableAccountDeleteImportDialog batch={batch} onDeleted={onChanged} />
+                  )}
+                  {canDelete && batch.module === "sales_order_close" && (
+                    <SalesOrderCloseDeleteImportDialog batch={batch} onDeleted={onChanged} />
                   )}
                   {canDelete && batch.module === "purchase_payment" && (
                     <PurchasePaymentDeleteImportDialog batch={batch} onDeleted={onChanged} />

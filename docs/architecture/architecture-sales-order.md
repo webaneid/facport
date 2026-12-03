@@ -119,7 +119,9 @@ diverifikasi ulang lewat test call nyata saat eksekusi.
 ## Fase 231 (2026-12-04) — Tutup Pesanan
 Diminta pelanggan 2026-12-04. Uji nyata: `save.do` + `manualClosed: true` → SO langsung Ditutup; `save.do` + `orderClosed` DIABAIKAN diam-diam
 (`orderClosed` hanya untuk `manual-close-order.do`). (A) kolom "Tutup Pesanan" (field `orderClosed` → `manualClosed`) — Ya/Tidak, nilai lain galat.
-(B, rencana) unggah daftar No SO → `manual-close-order.do` `{number, orderClosed}` untuk tutup/buka SO yang sudah ada; "sudah ditutup" = sukses.
+(B) halaman "Tutup Pesanan Penjualan" (`/sales-order/close/import`, batch modul `sales_order_close`, digerbang langganan Sales Order, alias scope
+`sales_order_close → sales_order` di `scopesForModules`): unggah daftar No SO → `manual-close-order.do` `{number, orderClosed}`; kosong/Ya = tutup,
+Tidak = buka; "sudah ditutup" = sukses; tanpa Batal Import.
 Detail & bukti → `docs/phases/phase-231-sales-order-tutup-pesanan.md`.
 
 ## Known Limitations / Butuh Konfirmasi Saat Eksekusi

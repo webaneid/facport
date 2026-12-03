@@ -1,8 +1,8 @@
 # Fase 231 — Sales Order: Tutup Pesanan (SO baru lewat impor + tutup/buka SO yang sudah ada)
 
-**Status:** In Progress — A Done 2026-12-04 (develop, belum dirilis); B belum dimulai (urutan disetujui user: A dulu, lalu B)
+**Status:** Done 2026-12-04 (A + B di develop, belum dirilis)
 **Mulai:** 2026-12-04
-**Selesai:** —
+**Selesai:** 2026-12-04
 
 ## Tujuan
 Pelanggan (grup WA FAC, 2026-12-04) meminta impor Sales Order bisa melakukan "close SO". Pelanggan menanyakan langsung ke Accurate; tim Accurate menjawab
@@ -34,11 +34,36 @@ Scope: `manual-close-order.do` memakai `sales_order_save` — SUDAH diminta modu
 ### B — SO yang sudah ada: unggah daftar No SO untuk ditutup/dibuka (sedang–besar)
 Rencana: modul impor kecil baru `sales_order_close` (key internal), **digerbang langganan Sales Order** (`checkSubscriptionScopes(…, "sales_order")`, TIDAK masuk katalog paket
 → admin tidak perlu mengubah paket). Excel 2 kolom: "Sales Order No" (wajib) + "Tutup Pesanan" (Ya = tutup, Tidak = buka kembali; kosong = Ya).
-- [ ] `accurate-sales-order.ts`: `setSalesOrderClosed(ctx, number, closed)` → `manual-close-order.do`; daftar di `accurate-endpoint-registry.ts` (scope tetap `sales_order_save`).
-- [ ] Idempoten: "sudah ditutup" saat menutup = sukses (SO memang tertutup); pola sama saat membuka SO yang sudah terbuka (pesannya diuji dulu).
-- [ ] Mapping + route + worker (1 baris = 1 panggilan, paralel ikut pengaturan yang ada) + halaman web (unggah, progres, riwayat) + Arsip Import + tampilan admin — ikuti checklist § 3b `architecture-accurate-integration.md` dan trik diff-nya.
-- [ ] Kuota trial: dihitung per baris seperti modul lain.
-- [ ] Batal Import TIDAK disediakan (membuka kembali = unggah lagi dengan "Tidak").
+- [x] `accurate-sales-order.ts`: `setSalesOrderClosed(ctx, number, closed)` → `manual-close-order.do`; daftar di `accurate-endpoint-registry.ts` (scope tetap `sales_order_save`).
+- [x] Idempoten: "sudah ditutup" saat menutup = sukses (SO memang tertutup); membuka SO yang sudah terbuka → Accurate sendiri menjawab `s:true` (terbukti).
+- [x] Mapping + route + worker (1 baris = 1 panggilan, paralel ikut pengaturan yang ada) + halaman web (unggah, progres, riwayat) + Arsip Import + tampilan admin — ikuti checklist § 3b `architecture-accurate-integration.md` dan trik diff-nya.
+- [x] Kuota trial: dihitung per baris seperti modul lain.
+- [x] Batal Import TIDAK disediakan (membuka kembali = unggah lagi dengan "Tidak").
+
+### Hasil B (2026-12-04)
+- Modul batch `sales_order_close` (BUKAN Varian katalog, tanpa paket): rute `/sales-order/close/import*` (pola Akun Hutang Pemasok), `moduleAccess: "sales_order"`,
+  `checkSubscriptionScopes(…, "sales_order")`; worker `processImportRow` case baru (berurutan, 1 baris = 1 panggilan); `accurateTransactionId` = No SO (endpoint tanpa id).
+- Scope: registri endpoint menolak key non-katalog (tes konsolidasi katalog) → `MODULE_SCOPE_ALIAS` di `scopesForModules` (`sales_order_close` → `sales_order`) supaya
+  pemeriksaan scope worker `[batch.module]` menuntut `sales_order_save`, bukan baseline saja.
+- Web: halaman unggah/hasil/riwayat `sales-order/close/import`, dialog hapus & edit baris, Arsip Import (link + label "Tutup Pesanan Penjualan" + hapus), admin
+  (`SalesOrderCloseView`), sidebar "Tutup Pesanan Penjualan" (moduleKey `sales_order`), tautan dari halaman Import Sales Order.
+- Trik diff § 3b: beda dengan modul vendor hanya katalog/paket/landing (SENGAJA, tanpa paket) + file baru modul ini.
+- Uji nyata (lib langsung, Accurate dev): kosong (huruf kecil) → Ditutup; "Ya" pada SO tertutup → sukses (`alreadyClosed`); "Tidak" → Menunggu diproses (2x, idempoten);
+  nomor tidak ada → galat Accurate; "Selesai" → galat kolom. SO uji dihapus.
+- Tes: mapping 6 + route 6 baru; 946 tes API terkait + 635 web lolos; typecheck & lint nol galat; data uji DB dev dibersihkan.
+
+### Security audit B (subagent security-auditor, 2026-12-04)
+0 Critical/High/Medium; isolasi modul & Data Usaha, gerbang langganan, validasi input, hapus khusus pemilik: aman. 2 Low, keduanya DIPERBAIKI:
+1. Kuota trial: `settleTrialUsage` mengelompokkan per `b.module` → baris `sales_order_close` tidak tercatat di klaim `sales_order` (kembali saat batch dihapus).
+   Fix: modul batch dipetakan lewat `MODULE_SCOPE_ALIAS` di SQL (+ tes `trial-claims.test.ts`).
+2. `isAlreadyClosedError` terlalu longgar (`/sudah ditutup/`) → dikencangkan ke bentuk pesan yang terbukti (`^Pesanan … sudah ditutup, tidak dapat diproses lagi`) + tes negatif.
+
+## Known Limitations
+- Alasan Ditutup (`closeReason`) tidak dikirim (tidak ada di spesifikasi).
+- Baris Tutup Pesanan ikut dihitung di counter "efisiensi waktu kerja" Data Usaha dan memakai kuota baris trial Sales Order (konsisten dengan modul lain; belum diputuskan khusus).
+- Statistik/insight per fitur memakai katalog; `sales_order_close` tampil sebagai key mentah bila ada laporan per modul batch (Arsip Import sudah diberi label).
+- Kolom "Tutup Pesanan" di impor SO (A) memakai teks bebas di dialog edit, bukan dropdown.
+- Belum diuji lewat unggah browser → worker (uji nyata memakai fungsi lib yang sama); disarankan satu uji browser setelah rilis.
 
 ## Di Luar Scope
 - Alasan Ditutup (`closeReason`): tidak ada di spesifikasi `manual-close-order.do`; belum terbukti bisa dikirim.

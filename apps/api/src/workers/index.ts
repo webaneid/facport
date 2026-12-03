@@ -72,6 +72,7 @@ import {
 } from "../lib/import-mapping/purchase-invoice.mapping";
 import { saveVendorPayableAccount, findOrCreateVendor } from "../lib/accurate-vendor";
 import { buildVendorPayableAccountPayload } from "../lib/import-mapping/vendor-payable-account.mapping";
+import { buildSalesOrderClosePayload } from "../lib/import-mapping/sales-order-close.mapping";
 import { savePurchasePayment } from "../lib/accurate-purchase-payment";
 import {
   buildPurchasePaymentPayload,
@@ -217,7 +218,7 @@ import {
 } from "../lib/import-mapping/sales-quotation.mapping";
 // § Fase 137 — Sales Order, kelanjutan LANGSUNG Sales Quotation, mirror
 // pola auto-create customer+item PERSIS (architecture-sales-order.md).
-import { saveSalesOrder, getSalesOrderDetailByNumber, getSalesOrderByNumber } from "../lib/accurate-sales-order";
+import { saveSalesOrder, getSalesOrderDetailByNumber, getSalesOrderByNumber, setSalesOrderClosed } from "../lib/accurate-sales-order";
 import {
   buildSalesOrderPayload,
   expandQuotationRowsInPayload,
@@ -811,6 +812,13 @@ async function processImportRow(
   switch (module) {
     case "vendor_payable_account":
       return saveVendorPayableAccount(ctx, buildVendorPayableAccountPayload(rawRow, columnMapping));
+    // § Fase 231 bagian B — tutup/buka SO yang sudah ada. `manual-close-order.do` tidak mengembalikan id → nomor SO dicatat sebagai
+    // `accurateTransactionId` (untuk tampilan riwayat; modul ini tidak punya Batal Import).
+    case "sales_order_close": {
+      const { number, orderClosed } = buildSalesOrderClosePayload(rawRow, columnMapping);
+      const result = await setSalesOrderClosed(ctx, number, orderClosed);
+      return { id: result.number };
+    }
     default:
       throw new Error(`Modul import "${module}" tidak dikenali`);
   }

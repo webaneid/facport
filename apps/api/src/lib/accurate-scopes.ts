@@ -40,10 +40,14 @@ export const MODULE_ACCURATE_SCOPES: Record<string, string[]> = Object.fromEntri
 
 export const BASELINE_SCOPES: string[] = [...new Set(BASELINE_ENDPOINTS.flatMap(scopesForEndpoint))];
 
+// § Fase 231 bagian B — key batch yang BUKAN Varian katalog (tidak punya paket sendiri) tetapi memanggil endpoint milik modul lain:
+// scope-nya = scope modul induk. Tanpa alias ini pemeriksaan scope worker (`[batch.module]`) hanya menuntut baseline.
+export const MODULE_SCOPE_ALIAS: Readonly<Record<string, string>> = { sales_order_close: "sales_order" };
+
 export function scopesForModules(modules: string[]): string[] {
   const scopes = new Set<string>(BASELINE_SCOPES);
   for (const mod of modules) {
-    for (const scope of MODULE_ACCURATE_SCOPES[mod] ?? []) scopes.add(scope);
+    for (const scope of MODULE_ACCURATE_SCOPES[MODULE_SCOPE_ALIAS[mod] ?? mod] ?? []) scopes.add(scope);
   }
   return [...scopes];
 }

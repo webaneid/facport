@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-04 — Field dari jawaban support Accurate tidak berlaku di endpoint lain; key batch non-katalog butuh alias (Fase 231)
+- Tim Accurate memberi `orderClosed` untuk `sales-order/manual-close-order.do`. Di `sales-order/save.do` field itu **diabaikan diam-diam** (`s:true`, SO tidak tertutup);
+  yang berlaku di `save.do` adalah `manualClosed`. Uji nyata per endpoint, jangan salin nama field lintas endpoint.
+- Key batch yang BUKAN Varian katalog (`sales_order_close`) lolos dari mekanisme yang diturunkan dari katalog: scope worker hanya menuntut baseline, klaim trial
+  tidak mencatat barisnya. Satu peta `MODULE_SCOPE_ALIAS` (`accurate-scopes.ts`) kini dipakai `scopesForModules` dan `settleTrialUsage`. Key batch non-katalog berikutnya
+  WAJIB ditambahkan ke peta itu dan ditelusuri pemakaian `import_batches.module` generik lainnya.
+- Skrip uji yang meng-import `workers/index.ts` menyalakan worker penuh (`main()` saat import). Pakai fungsi `lib/` langsung.
+
 ## 2026-12-04 — Dua kolom Excel ke field yang sama: kolom kedua diam-diam diabaikan (Fase 230)
 **Gejala (ditemukan saat merancang, belum terjadi di produksi):** Format_JV_v4.1 pelanggan punya "Classification 1" (R) DAN "Kategori Keuangan 1" (AF);
 setelah alias v1 ditambahkan, keduanya auto-suggest ke `attribut1`. Builder memakai `columnOf` (kolom PERTAMA yang dipetakan) → isi kolom kedua hilang tanpa galat.

@@ -399,6 +399,12 @@ export const vendorPayableAccountTemplateGuide: TemplateFieldGuide[] = [
   { column: "Akun Hutang", required: true, example: "2-10100", description: "Kode Akun Hutang (COA) yang mau di-assign ke vendor ini (header alternatif yang juga diterima: \"Kode Akun Hutang\")." },
 ];
 
+// § Fase 231 bagian B — tutup/buka kembali Sales Order yang SUDAH ADA di Accurate (1 baris = 1 pesanan).
+export const salesOrderCloseTemplateGuide: TemplateFieldGuide[] = [
+  { column: "Sales Order No", required: true, example: "SO.2026.12.00001", description: "Nomor Pesanan Penjualan PERSIS seperti di Accurate (huruf besar/kecil tidak berpengaruh). Header lain yang juga dikenali: \"No SO\", \"No Pesanan\", \"Trans No\"." },
+  { column: "Tutup Pesanan", required: false, example: "Ya", description: "\"Ya\" atau kosong = tutup pesanan; \"Tidak\" = buka kembali pesanan yang sudah ditutup. Pesanan yang sudah tertutup dianggap berhasil." },
+];
+
 // § architecture-purchase-payment.md — 1 baris = 1 pembayaran = 1 faktur.
 // Vendor DAN faktur WAJIB SUDAH ADA di Accurate (TIDAK auto-create),
 // beda dari Faktur Pembelian di atas.
