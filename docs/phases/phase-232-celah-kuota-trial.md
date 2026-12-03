@@ -63,7 +63,7 @@ tiga celah yang terbukti dengan uji sementara di DB dev, ditambah satu celah kec
 
 ## Known Limitations
 - **Edit formula (PUT) tidak dibatasi:** trial yang sudah memakai 3 jatah bisa mengubah isi formula lama (nama, barang jadi, bahan). Tersimpan tetap maks 3
-  dan produksinya tetap memakan kuota baris. Perlu keputusan user bila ingin dibatasi.
+  dan produksinya tetap memakan kuota baris. **Diputuskan user 2026-12-04: dibiarkan (Pilihan A)** — kuota produksi sudah membatasi; edit wajar untuk memperbaiki formula saat mencoba.
 - **Retry saat batch masih `processing`** (modul selain PI/SI tidak menolak, masalah lama): kini ditolak `TRIAL_ROW_LIMIT_EXCEEDED` karena baris batch itu
   terhitung dua kali (aman, tidak bocor). Penolakan `BATCH_BUSY` di semua modul = perbaikan terpisah (lessons-learned 2026-12-01 Medium).
 - Dua batch trial yang lolos konfirmasi bersamaan dan bersama melewati kuota: yang job-nya jalan lebih dulu ditolak (bukan bocor, hanya membingungkan).
