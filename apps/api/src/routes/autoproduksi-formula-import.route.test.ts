@@ -305,3 +305,54 @@ describe("Import Formula — kolom Status (Fase 193)", () => {
     expect(body.suggestedMapping.Status).toBe("status");
   });
 });
+
+// § Fase 232, ADR-0057 — trial AutoProduksi: Import Formula dibatasi jumlah FORMULA (maks 3, total pernah dibuat), bukan kuota baris.
+describe("Fase 232 — Import Formula di bawah trial", () => {
+  const rowsFor = (names: string[]) => [HEADER, ...names.flatMap((n) => validFormulaRows(n).slice(1))];
+  async function upload(cookie: string, rows: (string | number)[][]) {
+    const form = new FormData();
+    form.append("file", buildExcelFile(rows));
+    const res = await testApp.handle(new Request("http://localhost/autoproduksi/import-formula/upload", { method: "POST", headers: { cookie }, body: form }));
+    return ((await res.json()) as { batchId: string }).batchId;
+  }
+  async function confirm(cookie: string, batchId: string) {
+    const spy = spyOn(boss, "send").mockImplementation((async () => "job-id") as never);
+    try {
+      return await testApp.handle(
+        new Request(`http://localhost/autoproduksi/import-formula/${batchId}/confirm`, { method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ columnMapping }) }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("file 4 formula ditolak di konfirmasi (sisa 3); 3 formula lolos walau 12 baris (baris tidak dihitung); setelahnya formula baru ditolak", async () => {
+    const owner = await createProvisionedUser(`apfi-trial-${runId}@test.local`);
+    await db.update(subscriptions).set({ isTrial: true }).where(eq(subscriptions.id, owner.subscriptionId));
+
+    const four = await confirm(owner.cookie, await upload(owner.cookie, rowsFor(["T1", "T2", "T3", "T4"])));
+    expect(four.status).toBe(400);
+    expect(await four.json()).toEqual({ code: "TRIAL_FORMULA_LIMIT_EXCEEDED", remaining: 3, max: 3 });
+
+    const threeId = await upload(owner.cookie, rowsFor(["T1", "T2", "T3"]));
+    expect((await confirm(owner.cookie, threeId)).status).toBe(200);
+    await runFormulaImportJob(threeId);
+    expect(await db.select().from(autoproduksiFormulas).where(eq(autoproduksiFormulas.dataUsahaId, owner.dataUsahaId))).toHaveLength(3);
+
+    const more = await confirm(owner.cookie, await upload(owner.cookie, rowsFor(["T5"])));
+    expect(more.status).toBe(400);
+  });
+
+  test("job: jatah habis di tengah batch (konfirmasi bersamaan) → grup berikutnya gagal dengan pesan trial, formula tidak disimpan", async () => {
+    const owner = await createProvisionedUser(`apfi-trial-race-${runId}@test.local`);
+    await db.update(subscriptions).set({ isTrial: true, trialFormulasCreated: 2 }).where(eq(subscriptions.id, owner.subscriptionId));
+    const batchId = await upload(owner.cookie, rowsFor(["R1", "R2"]));
+    await db.update(importBatches).set({ columnMapping, status: "processing", subscriptionId: owner.subscriptionId }).where(eq(importBatches.id, batchId));
+    await runFormulaImportJob(batchId);
+    const saved = await db.select().from(autoproduksiFormulas).where(eq(autoproduksiFormulas.dataUsahaId, owner.dataUsahaId));
+    expect(saved.map((f) => f.name)).toEqual(["R1"]);
+    const failed = await db.select().from(importBatchRows).where(and(eq(importBatchRows.batchId, batchId), eq(importBatchRows.status, "failed")));
+    expect(failed.length).toBe(3);
+    expect(failed[0]!.errorMessage).toContain("Trial AutoProduksi dibatasi 3 formula");
+  });
+});

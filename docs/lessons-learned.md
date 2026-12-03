@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-04 — Kuota trial: menghitung yang "sudah sukses" saja = bisa dilewati; jalur tanpa batch lolos dari kuota (Fase 232, ADR-0057)
+- **Gejala (audit, terbukti di dev):** dua konfirmasi berurutan sebelum worker berjalan sama-sama lolos; baris Import Formula memotong kuota tetapi tidak
+  tercatat permanen (production: 87 baris); Input Produksi manual tanpa batas dan tanpa klaim database.
+- **Akar masalah:** kuota = "baris sukses", padahal pemakaian sudah pasti sejak konfirmasi. Jalur yang tidak memakai `import_batch_rows` (entri produksi
+  manual) tidak pernah tersentuh `checkTrialRowBudget`. Key batch non-katalog (`autoproduksi_formula`) tidak cocok dengan klaim modul.
+- **Perbaikan:** hitung baris yang sudah dipesan + cek ulang di worker; Import Formula diganti batas 3 formula (counter atomik); Input Produksi manual
+  = 1 baris (`source`); `settleTrialUsage` sebelum setiap hapus batch.
+- **Pencegahan:** setiap jalur baru yang mengirim ke Accurate atau membuat data atas nama langganan trial WAJIB ditelusuri: apakah lewat pemeriksaan
+  kuota, dan apakah pemakaiannya ikut `liveTrialUsage` + `settleTrialUsage`. Uji dengan skenario "konfirmasi dua kali sebelum worker jalan".
+
 ## 2026-12-04 — Field dari jawaban support Accurate tidak berlaku di endpoint lain; key batch non-katalog butuh alias (Fase 231)
 - Tim Accurate memberi `orderClosed` untuk `sales-order/manual-close-order.do`. Di `sales-order/save.do` field itu **diabaikan diam-diam** (`s:true`, SO tidak tertutup);
   yang berlaku di `save.do` adalah `manualClosed`. Uji nyata per endpoint, jangan salin nama field lintas endpoint.

@@ -1,6 +1,7 @@
 import { eq, inArray, and } from "drizzle-orm";
 import { db } from "./db";
 import { importBatches, importBatchRows, subscriptions, autoproduksiFormulas, autoproduksiFormulaItems } from "../db/schema";
+import { consumeTrialFormula } from "./trial";
 import { allocateFormulaNumber, isFormulaNameTaken, FORMULA_NAME_TAKEN_MESSAGE } from "./formula-number";
 import {
   autoproduksiFormulaRowError,
@@ -35,6 +36,7 @@ export async function processFormulaBatchRows(
       await db.transaction(async (tx) => {
         const formulaNumber = await allocateFormulaNumber(tx, dataUsahaId);
         if (await isFormulaNameTaken(tx, dataUsahaId, record.name)) throw new Error(FORMULA_NAME_TAKEN_MESSAGE);
+        await consumeTrialFormula(tx, batch.subscriptionId); // § Fase 232 — trial: jatah formula habis → grup ini gagal dengan pesan jelas, formula tidak disimpan
         const [inserted] = await tx
           .insert(autoproduksiFormulas)
           .values({

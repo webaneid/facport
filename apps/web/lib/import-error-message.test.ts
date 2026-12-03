@@ -17,6 +17,12 @@ describe("describeImportActionError", () => {
     expect(describeImportActionError({ code: "TRIAL_SUBSCRIPTION_BOUND" }, "fallback")).toContain("terikat");
   });
 
+  test("TRIAL_FORMULA_LIMIT_EXCEEDED — sebut batas & sisa formula (Fase 232)", () => {
+    const msg = describeImportActionError({ code: "TRIAL_FORMULA_LIMIT_EXCEEDED", remaining: 1, max: 3 }, "fallback");
+    expect(msg).toContain("3 formula");
+    expect(msg).toContain("sisa 1");
+  });
+
   test("TRIAL_ROW_LIMIT_EXCEEDED — sebut sisa kuota", () => {
     const msg = describeImportActionError({ code: "TRIAL_ROW_LIMIT_EXCEEDED", remaining: 50, max: 100 }, "fallback");
     expect(msg).toBe("Kuota trial tidak cukup — sisa 50 dari 100 baris. Kurangi jumlah baris atau upgrade ke paket berbayar.");

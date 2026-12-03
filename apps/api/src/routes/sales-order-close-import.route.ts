@@ -13,6 +13,7 @@ import { salesOrderCloseTemplateGuide } from "../lib/import-mapping/template-gui
 import { JOBS } from "../lib/queue";
 import { checkTrialRowBudget } from "../lib/trial";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
+import { settleTrialUsage } from "../lib/trial-claims";
 import { batchesInScope, batchInScope } from "../lib/data-scope";
 
 // § architecture-security.md §8, pola sama purchase-invoice-import.route.ts
@@ -451,6 +452,7 @@ export const salesOrderCloseImportRoute = new Elysia()
         actorId: user.id,
       });
 
+      await settleTrialUsage(batch.subscriptionId); // § Fase 232 (celah D) — catat pemakaian trial permanen sebelum baris suksesnya ikut terhapus
       await db.delete(importBatches).where(eq(importBatches.id, batch.id));
 
       return { batchId: batch.id, deleted: true };

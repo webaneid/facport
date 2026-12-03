@@ -37,6 +37,7 @@ import { EXPIRE_SUBSCRIPTIONS_CRON, NOTIFY_EXPIRING_SOON_CRON, EXPIRE_UNPAID_ORD
 import { expireOverdueOrders } from "../lib/order-cancel";
 import { issueDueRenewalInvoices, openRenewalOrdersBySubscription, renewalPayUrl } from "../lib/renewal-billing";
 import { settleTrialUsage } from "../lib/trial-claims";
+import { isTrialRowQuotaExceeded, TRIAL_ROW_QUOTA_EXCEEDED_MESSAGE } from "../lib/trial";
 import { cleanupExpiredArchives } from "../lib/data-usaha-lifecycle";
 import { IMPORT_RETENTION_SETTING_KEY, MAX_IMPORT_RETENTION_DAYS, DEFAULT_IMPORT_RETENTION_DAYS } from "../lib/import-retention";
 import { AccurateTokenError, isAccurateAuthFailure, isAccurateRecordNotFound } from "../lib/accurate";
@@ -2272,6 +2273,7 @@ export async function processAutoproduksiProductionImportRow(
       producedQty,
       transDate: transDate!,
       ...resolvedFields,
+      source: "import", // § Fase 232 — kuota trialnya sudah dihitung lewat import_batch_rows
       status: "success",
       accurateTransactionId,
       accurateTransactionNumber,
@@ -2288,6 +2290,7 @@ export async function processAutoproduksiProductionImportRow(
       producedQty,
       transDate: transDate!,
       ...resolvedFields,
+      source: "import",
       status: "failed",
       accurateTransactionId: null,
       errorMessage: message,
@@ -2733,6 +2736,13 @@ async function main() {
     const markFailed = (errorMessage: string) =>
       db.update(autoproduksiProductionEntries).set({ status: "failed", errorMessage }).where(eq(autoproduksiProductionEntries.id, entryId));
 
+    // § Fase 232 lapis 2 (audit Medium) — POST Input Produksi bersamaan bisa lolos cek rute; entri ini sendiri sudah terhitung sebagai "dipesan".
+    if (entry.status === "pending" && (await isTrialRowQuotaExceeded(entry.subscriptionId))) {
+      await markFailed(TRIAL_ROW_QUOTA_EXCEEDED_MESSAGE);
+      logger.warn({ entryId, subscriptionId: entry.subscriptionId }, "Input Produksi trial ditolak di worker: kuota baris terlampaui");
+      return;
+    }
+
     const [formula] = await db.select().from(autoproduksiFormulas).where(eq(autoproduksiFormulas.id, entry.formulaId));
     if (!formula) {
       await markFailed("Formula tidak ditemukan (mungkin sudah dihapus) — buat ulang formula lalu input produksi lagi.");
@@ -2936,6 +2946,19 @@ async function main() {
     const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, batchId));
     if (!batch) {
       logger.error({ batchId }, "Import batch tidak ditemukan, skip job");
+      return;
+    }
+
+    // § Fase 232 lapis 2 (celah A) — trial: konfirmasi yang benar-benar bersamaan bisa lolos pemeriksaan rute; cek ulang SEBELUM satu pun dokumen dikirim.
+    // Hanya job PERTAMA batch: lanjutan kirim bertahap (`resumeCount`) tidak boleh menolak dokumen yang sudah separuh terkirim (audit Fase 232 Medium).
+    const resumeCount = (job.data as { resumeCount?: number }).resumeCount ?? 0;
+    if (resumeCount === 0 && batch.status === "processing" && (await isTrialRowQuotaExceeded(batch.subscriptionId))) {
+      await db
+        .update(importBatchRows)
+        .set({ status: "failed", errorMessage: TRIAL_ROW_QUOTA_EXCEEDED_MESSAGE, processedAt: new Date() })
+        .where(and(eq(importBatchRows.batchId, batch.id), eq(importBatchRows.status, "pending")));
+      await db.update(importBatches).set({ status: "completed_with_errors", completedAt: new Date() }).where(eq(importBatches.id, batch.id));
+      logger.warn({ batchId, subscriptionId: batch.subscriptionId }, "Import trial ditolak di worker: kuota baris terlampaui (konfirmasi bersamaan)");
       return;
     }
 

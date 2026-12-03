@@ -15,6 +15,7 @@ import { salesInvoiceMapping, customerAutoCreateMapping, itemAutoCreateMapping, 
 import { missingRequiredFieldsForRow } from "../lib/import-mapping/source-expansion";
 import { salesInvoiceTemplateGuide } from "../lib/import-mapping/template-guide";
 import { enqueueAccurateJob } from "../lib/accurate-job-dispatch";
+import { settleTrialUsage } from "../lib/trial-claims";
 import { batchesInScope, batchInScope, isCancelBlockedByAccurateDb } from "../lib/data-scope";
 
 // § Fase 13 — mirror 1:1 `purchase-invoice-import.route.ts` (module
@@ -469,6 +470,7 @@ export const salesInvoiceImportRoute = new Elysia()
         actorId: user.id,
       });
 
+      await settleTrialUsage(batch.subscriptionId); // § Fase 232 (celah D) — catat pemakaian trial permanen sebelum baris suksesnya ikut terhapus
       await db.delete(importBatches).where(eq(importBatches.id, batch.id));
 
       return { batchId: batch.id, deleted: true };

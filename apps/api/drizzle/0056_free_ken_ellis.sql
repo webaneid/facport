@@ -1,0 +1,2 @@
+ALTER TABLE "autoproduksi_production_entries" ADD COLUMN "source" varchar(10) DEFAULT 'manual' NOT NULL;--> statement-breakpoint
+ALTER TABLE "subscriptions" ADD COLUMN "trial_formulas_created" integer DEFAULT 0 NOT NULL;

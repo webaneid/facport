@@ -29,6 +29,9 @@ export function describeImportActionError(value: ImportActionErrorValue | undefi
       return `Field wajib belum dipetakan: ${value.fields?.join(", ")}`;
     case "TRIAL_ROW_LIMIT_EXCEEDED":
       return `Kuota trial tidak cukup — sisa ${value.remaining} dari ${value.max} baris. Kurangi jumlah baris atau upgrade ke paket berbayar.`;
+    // § Fase 232, ADR-0057 — trial AutoProduksi dibatasi jumlah formula (total yang pernah dibuat), bukan baris.
+    case "TRIAL_FORMULA_LIMIT_EXCEEDED":
+      return `Trial AutoProduksi dibatasi ${value.max} formula — sisa ${value.remaining} formula. Kurangi jumlah formula di file atau berlangganan untuk formula tanpa batas.`;
     // § Fase 217, ADR-0054 — trial 1x per database Accurate + modul (tanpa membuka identitas akun lain).
     case "TRIAL_DATABASE_ALREADY_USED":
       return "Database Accurate ini sudah pernah dicoba untuk fitur ini, jadi trial tidak tersedia lagi. Silakan berlangganan untuk melanjutkan.";

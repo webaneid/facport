@@ -11,6 +11,9 @@ import { moduleProductLine } from "./module-catalog";
 
 export const TRIAL_EXEMPT_DB_IDS_SETTING_KEY = "trial.exemptDbIds";
 
+/** § Fase 232, ADR-0057 — modul batch yang TIDAK memakai kuota baris trial (Import Formula: data lokal, dibatasi jumlah formula, bukan baris). */
+export const TRIAL_UNCOUNTED_BATCH_MODULES: readonly string[] = ["autoproduksi_formula"];
+
 /**
  * Hanya modul yang berbicara ke database Accurate (Facport, AutoProduksi) yang punya klaim. Produk Konverter (Excel→XML untuk Accurate Desktop, `konverter_*`)
  * tidak punya database Accurate dan di luar cakupan buku besar (ADR-0054 butir 8). Modul tak dikenal (null) juga dilewati (aman: tidak mengunci apa pun).
@@ -48,13 +51,29 @@ export async function settleTrialUsage(subscriptionId: string, executor: Executo
   // suksesnya ikut tercatat permanen dan tidak "kembali" saat batch dihapus (cek kuota `checkTrialRowBudget` sudah menghitungnya).
   const aliasCases = Object.entries(MODULE_SCOPE_ALIAS).map(([from, to]) => sql`WHEN ${from} THEN ${to}`);
   const moduleExpr = aliasCases.length > 0 ? sql`CASE b.module ${sql.join(aliasCases, sql` `)} ELSE b.module END` : sql`b.module`;
+  // § Fase 232 — Input Produksi manual (1 entri = 1 baris) dicatat atas klaim `autoproduksi_production`; modul tak berkuota (Import Formula) dikecualikan.
+  // Langganan tanpa klaim aktif (berbayar, atau trial tanpa database) tidak punya counter untuk dicatat — lewati hitungan berat (dipanggil di setiap hapus batch).
+  const [anyClaim] = await executor
+    .select({ id: trialClaims.id })
+    .from(trialClaims)
+    .where(and(eq(trialClaims.subscriptionId, subscriptionId), isNull(trialClaims.releasedAt)))
+    .limit(1);
+  if (!anyClaim) return;
+  const uncounted = TRIAL_UNCOUNTED_BATCH_MODULES.length > 0 ? sql.join(TRIAL_UNCOUNTED_BATCH_MODULES.map((m) => sql`${m}`), sql`, `) : sql`''`;
   await executor.execute(sql`
     UPDATE trial_claims c SET rows_used = sub.cnt
     FROM (
-      SELECT ${moduleExpr} AS module, count(*)::int AS cnt
-      FROM import_batch_rows r JOIN import_batches b ON b.id = r.batch_id
-      WHERE b.subscription_id = ${subscriptionId} AND r.status = 'success'
-      GROUP BY 1
+      SELECT module, sum(cnt)::int AS cnt FROM (
+        SELECT ${moduleExpr} AS module, count(*)::int AS cnt
+        FROM import_batch_rows r JOIN import_batches b ON b.id = r.batch_id
+        WHERE b.subscription_id = ${subscriptionId} AND r.status = 'success' AND b.module NOT IN (${uncounted})
+        GROUP BY 1
+        UNION ALL
+        SELECT 'autoproduksi_production' AS module, count(*)::int AS cnt
+        FROM autoproduksi_production_entries e
+        WHERE e.subscription_id = ${subscriptionId} AND e.source = 'manual' AND e.status = 'success'
+      ) parts
+      GROUP BY module
     ) sub
     WHERE c.subscription_id = ${subscriptionId} AND c.released_at IS NULL AND c.module = sub.module AND c.rows_used < sub.cnt
   `);

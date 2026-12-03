@@ -218,6 +218,9 @@ guard checkout/trial yang sudah benar sejak awal.
 > waspadai kelas bug yang sama.
 
 ## Trial (Batas Baris) (Fase 43)
+> **Aturan berlaku sekarang (Fase 217 + 232):** kuota = baris sukses + baris yang sudah dipesan (batch `processing`), dicek di konfirmasi/Retry dan
+> dicek ulang di worker; buku besar per (database Accurate, modul) → `architecture-trial-database-ledger.md`. **AutoProduksi (ADR-0057):** maks 3
+> formula (total pernah dibuat), Import Formula di luar kuota baris, 1 Input Produksi manual = 1 baris. Konverter: `checkAndRecordConversionRowBudget`.
 Semua paket (semua sub-modul) punya jalur coba-gratis **self-service**
 — customer klik tombol "Coba Gratis" di `/subscribe`, TANPA approval
 admin, TANPA invoice/order/pembayaran sama sekali. Beda mendasar dari

@@ -16,6 +16,7 @@ import { SearchableField } from "@/components/autoproduksi/searchable-accurate-f
 import { ProductionSubmitDialog, type SubmitOutcome } from "@/components/autoproduksi/production-submit-dialog";
 import { useCompanyTimezone } from "@/components/company-timezone-provider";
 import { duplicateWarning, todayInTimezone, type RecentEntry } from "@/lib/production-input";
+import { describeImportActionError, type ImportActionErrorValue } from "@/lib/import-error-message";
 
 // § Fase 159 — form PALING SEDERHANA di seluruh Facport: pilih formula +
 // input qty produksi, sisanya OTOMATIS (hitung kebutuhan bahan baku, kirim
@@ -121,8 +122,15 @@ export default function AutoProduksiInputPage() {
       ...(departmentName.trim() ? { departmentName: departmentName.trim() } : {}),
     });
     if (res.error) {
-      const value = res.error.value as { code?: string } | undefined;
-      return { ok: false, message: value?.code === "FORMULA_INACTIVE" ? "Formula ini sedang nonaktif — aktifkan dulu di List Formula." : "Gagal mengirim input produksi ke server." };
+      const value = res.error.value as ImportActionErrorValue | undefined;
+      return {
+        ok: false,
+        message:
+          value?.code === "FORMULA_INACTIVE"
+            ? "Formula ini sedang nonaktif — aktifkan dulu di List Formula."
+            : // § Fase 232 — trial: 1 Input Produksi = 1 baris kuota; klaim database trial.
+              describeImportActionError(value, "Gagal mengirim input produksi ke server."),
+      };
     }
     return { ok: true, entryId: (res.data as unknown as { entry: { id: string } }).entry.id };
   }

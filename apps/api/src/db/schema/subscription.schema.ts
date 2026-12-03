@@ -94,6 +94,8 @@ export const subscriptions = pgTable(
     // (§ architecture-subscription.md § "Trial (Batas Baris)"), BUKAN cuma
     // durasi hari — `endAt` tetap dipakai sebagai backstop kadaluarsa.
     isTrial: boolean("is_trial").notNull().default(false),
+    // § Fase 232, ADR-0057 — counter PERMANEN formula AutoProduksi yang pernah dibuat selama trial (maks `TRIAL_MAX_FORMULAS`); tidak turun saat formula dihapus.
+    trialFormulasCreated: integer("trial_formulas_created").notNull().default(0),
     // § Fase 191 — hibah akses INTERNAL (tanpa tanggal akhir, tanpa order/invoice) untuk akun internal. Penanda eksplisit: hibah dikenali dari kolom ini, BUKAN dari `end_at IS NULL`.
     // Dicabut otomatis saat akun kembali komersil. Lihat lib/internal-grants.ts.
     internalGrant: boolean("internal_grant").notNull().default(false),

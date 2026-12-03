@@ -32,14 +32,19 @@ Indeks unik parsial `(accurate_db_id, module) WHERE released_at IS NULL`. Indeks
 
 ## 3. Alur klaim (di `checkTrialRowBudget`, titik confirm dan retry)
 1. Langganan bukan trial → lolos, tanpa buku besar.
-2. Ambil `accurate_db_id` dari Data Usaha langganan. Belum ada → tolak `TRIAL_DATABASE_NOT_SELECTED` (import memang butuh database).
+2. Ambil `accurate_db_id` dari Data Usaha langganan. Belum ada → tanpa klaim, kuota dihitung per langganan seperti dulu (import tetap gagal di worker tanpa database). *(Dibetulkan Fase 232: rancangan awal menulis `TRIAL_DATABASE_NOT_SELECTED`, kode tidak pernah menolak.)*
 3. Database ada di `trial.exemptDbIds` → hitung kuota seperti sekarang (per langganan), tanpa klaim.
 4. Untuk tiap modul dalam paket: `INSERT ... ON CONFLICT (accurate_db_id, module) WHERE released_at IS NULL DO NOTHING`, lalu baca pemilik klaim.
    - Pemilik = langganan ini → lanjut.
    - Pemilik = langganan lain → `409 TRIAL_DATABASE_ALREADY_USED`.
 5. Langganan ini sudah memegang klaim di database LAIN untuk modul yang sama → `409 TRIAL_SUBSCRIPTION_BOUND` (satu langganan, satu database).
-6. Kuota: `rows_used + additionalRows ≤ trial.maxRows`, selain itu `TRIAL_ROW_LIMIT_EXCEEDED` (kontrak galat lama tetap).
-7. `rows_used` dinaikkan atomik (`UPDATE ... SET rows_used = rows_used + n`) saat worker menandai baris sukses, bukan saat confirm.
+6. Kuota (Fase 232): `max(rows_used, baris sukses yang masih ada) + baris yang sudah dipesan + additionalRows ≤ trial.maxRows`, selain itu `TRIAL_ROW_LIMIT_EXCEEDED`.
+   "Dipesan" = baris `pending` di batch `processing` + Input Produksi manual `pending/processing`. Modul di `TRIAL_UNCOUNTED_BATCH_MODULES` (Import Formula) tidak dihitung.
+7. `rows_used` dicatat oleh `settleTrialUsage` (naik saja, GREATEST) di: cek kuota, akhir job import, sebelum purge retensi, sebelum hapus batch (Fase 232),
+   arsip/hapus Data Usaha. *(Dibetulkan Fase 232: rancangan awal menulis kenaikan atomik per baris; kode memakai settle.)* Input Produksi manual sukses
+   dicatat atas klaim `autoproduksi_production`; batch `sales_order_close` atas `sales_order` (alias).
+8. Lapis 2 (Fase 232): worker memeriksa ulang (`isTrialRowQuotaExceeded`) di awal job import langganan trial; melewati kuota → baris pending gagal dengan pesan jelas, tidak ada dokumen dikirim.
+9. Trial AutoProduksi (ADR-0057): maks 3 formula total pernah dibuat (`subscriptions.trial_formulas_created`, `consumeTrialFormula` atomik di transaksi insert).
 
 ## 4. Pembuatan trial (`POST /subscriptions/trial`)
 Guard lama dipertahankan. Tambahan: bila Data Usaha sudah punya database terpilih dan `(db, modul)` sudah diklaim langganan lain, tolak lebih awal dengan pesan yang sama (UX, bukan satu-satunya lapis).
