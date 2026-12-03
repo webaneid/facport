@@ -64,6 +64,31 @@ export const journalVoucherMapping = {
     attribut8: "detailJournalVoucher[].dataClassification8Name",
     attribut9: "detailJournalVoucher[].dataClassification9Name",
     attribut10: "detailJournalVoucher[].dataClassification10Name",
+    // § Fase 230 — Kolom Tambahan level KEPALA JURNAL (charField1-10/numericField1-10/dateField1-2). Spec resmi `journal-voucher/save.do`
+    // TIDAK mencantumkannya; TERBUKTI uji nyata 2026-12-04 (tersimpan & terbaca balik di `detail.do`). Facport v1 mengirim field yang sama
+    // (Format_JV_v4.1: Classification 4-10 → charField1-7, JV CLS Number1/2 → numericField1/2, dua Tgl Jatuh Tempo → dateField1/2).
+    attributHeaderKarakter1: "charField1",
+    attributHeaderKarakter2: "charField2",
+    attributHeaderKarakter3: "charField3",
+    attributHeaderKarakter4: "charField4",
+    attributHeaderKarakter5: "charField5",
+    attributHeaderKarakter6: "charField6",
+    attributHeaderKarakter7: "charField7",
+    attributHeaderKarakter8: "charField8",
+    attributHeaderKarakter9: "charField9",
+    attributHeaderKarakter10: "charField10",
+    attributHeaderAngka1: "numericField1",
+    attributHeaderAngka2: "numericField2",
+    attributHeaderAngka3: "numericField3",
+    attributHeaderAngka4: "numericField4",
+    attributHeaderAngka5: "numericField5",
+    attributHeaderAngka6: "numericField6",
+    attributHeaderAngka7: "numericField7",
+    attributHeaderAngka8: "numericField8",
+    attributHeaderAngka9: "numericField9",
+    attributHeaderAngka10: "numericField10",
+    attributHeaderTanggal1: "dateField1",
+    attributHeaderTanggal2: "dateField2",
   } as const,
   // § PERSIS 26 kolom `CLIENT_template-jurnal-umum-v2.xlsx` — TIDAK
   // ada alias ganda lagi (client eksplisit minta "isinya ini saja").
@@ -94,6 +119,45 @@ export const journalVoucherMapping = {
     "Kategori Keuangan 8": "attribut8",
     "Kategori Keuangan 9": "attribut9",
     "Kategori Keuangan 10": "attribut10",
+    "Custom Character 1": "attributHeaderKarakter1",
+    "Custom Character 2": "attributHeaderKarakter2",
+    "Custom Character 3": "attributHeaderKarakter3",
+    "Custom Character 4": "attributHeaderKarakter4",
+    "Custom Character 5": "attributHeaderKarakter5",
+    "Custom Character 6": "attributHeaderKarakter6",
+    "Custom Character 7": "attributHeaderKarakter7",
+    "Custom Character 8": "attributHeaderKarakter8",
+    "Custom Character 9": "attributHeaderKarakter9",
+    "Custom Character 10": "attributHeaderKarakter10",
+    "Custom Number 1": "attributHeaderAngka1",
+    "Custom Number 2": "attributHeaderAngka2",
+    "Custom Number 3": "attributHeaderAngka3",
+    "Custom Number 4": "attributHeaderAngka4",
+    "Custom Number 5": "attributHeaderAngka5",
+    "Custom Number 6": "attributHeaderAngka6",
+    "Custom Number 7": "attributHeaderAngka7",
+    "Custom Number 8": "attributHeaderAngka8",
+    "Custom Number 9": "attributHeaderAngka9",
+    "Custom Number 10": "attributHeaderAngka10",
+    "Custom Date 1": "attributHeaderTanggal1",
+    "Custom Date 2": "attributHeaderTanggal2",
+    // § Fase 230 — nama kolom Excel Facport v1 (Format_JV_v4.1, kolom R–AE) dikenali otomatis dengan makna PERSIS seperti v1 (v1 membaca
+    // kolom menurut POSISI: R–T → Kategori Keuangan 1–3 per baris; U–AA → charField1–7; AB–AC → numericField1–2; AD–AE → dateField1–2).
+    // "Classification 4" → Custom Character 1 (BUKAN 4) memang disengaja: itulah slot yang diisi v1 selama ini di database pelanggan.
+    "Classification 1": "attribut1",
+    "Classification 2": "attribut2",
+    "Classification 3": "attribut3",
+    "Classification 4": "attributHeaderKarakter1",
+    "Classification 5": "attributHeaderKarakter2",
+    "Classification 6": "attributHeaderKarakter3",
+    "Classification 7": "attributHeaderKarakter4",
+    "Classification 8": "attributHeaderKarakter5",
+    "Classification 9": "attributHeaderKarakter6",
+    "Classification 10": "attributHeaderKarakter7",
+    "JV CLS Number1": "attributHeaderAngka1",
+    "JV CLS Number2": "attributHeaderAngka2",
+    "Tgl Jatuh Tempo Sebelum": "attributHeaderTanggal1",
+    "Tgl Jatuh Tempo": "attributHeaderTanggal2",
   } as Record<string, string>,
 };
 
@@ -157,6 +221,21 @@ function valueOf(rawRow: Record<string, unknown>, column: string | null): unknow
   return value === undefined || value === null || value === "" ? undefined : value;
 }
 
+// § Fase 230 — SATU field bisa dipetakan dari LEBIH DARI SATU kolom Excel: Format_JV_v4.1 punya "Classification 1" (kolom R) DAN
+// "Kategori Keuangan 1" (kolom AF), keduanya auto-suggest ke `attribut1`. Dulu `columnOf` hanya mengambil kolom PERTAMA → isi kolom kedua
+// diam-diam hilang. Kini diambil nilai PERTAMA yang terisi dari semua kolom yang dipetakan ke field itu (urutan kolom Excel).
+function columnsOf(columnMapping: Record<string, string>, field: string): string[] {
+  return Object.entries(columnMapping).filter(([, f]) => f === field).map(([column]) => column);
+}
+
+function firstValueOf(rawRow: Record<string, unknown>, columns: readonly string[]): unknown {
+  for (const column of columns) {
+    const value = valueOf(rawRow, column);
+    if (value !== undefined && String(value).trim() !== "") return value;
+  }
+  return undefined;
+}
+
 // § Fase 101 (2026-09-11) — BUG YANG SAMA dengan Other Payment
 // ditemukan lewat AUDIT PROAKTIF (bukan laporan client langsung untuk
 // modul ini) — `transDate` cuma di-`String()` polos, TIDAK konversi
@@ -200,8 +279,7 @@ export function extractDataClassificationValues(
 ): { index: number; name: string }[] {
   const result: { index: number; name: string }[] = [];
   for (let index = 1; index <= 10; index++) {
-    const column = columnOf(columnMapping, `attribut${index}`);
-    const value = valueOf(rawRow, column);
+    const value = firstValueOf(rawRow, columnsOf(columnMapping, `attribut${index}`));
     if (value === undefined) continue;
     const name = String(value).trim();
     if (name !== "") result.push({ index, name });
@@ -290,13 +368,13 @@ export function buildJournalVoucherPayload(
   const accountNoColumn = columnOf(columnMapping, "lineAccountNo");
   const debitColumn = columnOf(columnMapping, "lineDebitAmount");
   const creditColumn = columnOf(columnMapping, "lineCreditAmount");
-  const optionalColumns = OPTIONAL_LINE_FIELDS.map(([field, accuratePath, cast]) => [columnOf(columnMapping, field), accuratePath, cast] as const);
+  const optionalColumns = OPTIONAL_LINE_FIELDS.map(([field, accuratePath, cast]) => [columnsOf(columnMapping, field), accuratePath, cast] as const);
 
   const lines = rawRows.map((rawRow, i) => {
     const { amount, amountType } = debitCreditOf(rawRow, debitColumn, creditColumn, i + 1);
     const line: Record<string, unknown> = { accountNo: String((accountNoColumn && rawRow[accountNoColumn]) ?? ""), amount, amountType };
-    for (const [column, accuratePath, cast] of optionalColumns) {
-      const value = valueOf(rawRow, column);
+    for (const [columns, accuratePath, cast] of optionalColumns) {
+      const value = firstValueOf(rawRow, columns);
       if (value !== undefined) line[accuratePath] = cast(value);
     }
     return line;
@@ -330,5 +408,38 @@ export function buildJournalVoucherPayload(
   const journalNumber = journalNumberColumn ? firstRow[journalNumberColumn] : undefined;
   if (journalNumber !== undefined && journalNumber !== "") payload.number = String(journalNumber);
 
+  Object.assign(payload, buildHeaderCustomFields(rawRows, columnMapping));
   return payload;
+}
+
+// § Fase 230 — Kolom Tambahan kepala jurnal. Satu jurnal = satu nilai, tetapi Excel menulisnya per baris (contoh Format_JV_v4.1:
+// "ID Nasabah" hanya terisi di baris ke-2 dari 4). Diambil nilai PERTAMA YANG TERISI di antara baris jurnal (v1 hanya membaca baris
+// pertama, sehingga nilai di baris berikutnya hilang). Sel kosong di semua baris → field tidak dikirim. Teks dikirim apa adanya
+// (mis. "2,4%"); angka: sel angka Excel sebagai number, teks apa adanya (Accurate yang memvalidasi).
+export const JOURNAL_VOUCHER_HEADER_CUSTOM_FIELDS: readonly (readonly [JournalVoucherField, string, "text" | "number" | "date"])[] = [
+  ...Array.from({ length: 10 }, (_, i) => [`attributHeaderKarakter${i + 1}` as JournalVoucherField, `charField${i + 1}`, "text"] as const),
+  ...Array.from({ length: 10 }, (_, i) => [`attributHeaderAngka${i + 1}` as JournalVoucherField, `numericField${i + 1}`, "number"] as const),
+  ...Array.from({ length: 2 }, (_, i) => [`attributHeaderTanggal${i + 1}` as JournalVoucherField, `dateField${i + 1}`, "date"] as const),
+];
+
+// Sel angka Excel → number; teks dikirim APA ADANYA (dipangkas). SENGAJA tidak menebak: "1.000" bisa berarti seribu (format Indonesia)
+// atau satu — menebak berarti mengubah dokumen pelanggan. Pola sama dengan Delivery Order/Receive Item (Fase 212).
+function toCustomNumber(value: unknown): unknown {
+  return typeof value === "number" ? value : String(value).trim();
+}
+
+export function buildHeaderCustomFields(rawRows: Record<string, unknown>[], columnMapping: Record<string, string>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [field, accuratePath, kind] of JOURNAL_VOUCHER_HEADER_CUSTOM_FIELDS) {
+    const columns = columnsOf(columnMapping, field);
+    if (columns.length === 0) continue;
+    let value: unknown;
+    for (const rawRow of rawRows) {
+      value = firstValueOf(rawRow, columns);
+      if (value !== undefined) break;
+    }
+    if (value === undefined) continue;
+    result[accuratePath] = kind === "date" ? String(toAccurateDate(value)) : kind === "number" ? toCustomNumber(value) : String(value).trim();
+  }
+  return result;
 }

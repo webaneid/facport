@@ -475,6 +475,13 @@ client kebetulan selalu isi tanggal JV sebagai teks. Fix:
 `sales-receipt.mapping.ts`) ditambahkan untuk `transDate`. Detail →
 `docs/phases/phase-101-fix-tanggal-excel-serial.md`.
 
+## Fase 230 (2026-12-04) — Kolom Tambahan level jurnal + nama kolom Facport v1
+`journal-voucher/save.do` menerima `charField1-10`, `numericField1-10`, `dateField1-2` di ROOT walau spec tidak mencantumkannya (uji nyata
+2026-12-04). Field internal `attributHeaderKarakter/Angka/TanggalN`, kolom "Custom Character/Number/Date N". Nilai = yang pertama terisi
+di antara baris jurnal. Nama kolom v1 (Format_JV_v4.1) dikenali dengan makna PERSIS v1: Classification 1–3 → Kategori Keuangan 1–3 (per
+baris), Classification 4–10 → Custom Character 1–7, JV CLS Number1/2 → Custom Number 1/2, Tgl Jatuh Tempo Sebelum/Tgl Jatuh Tempo →
+Custom Date 1/2. Satu field boleh dipetakan dari >1 kolom (nilai pertama yang terisi). Detail → `docs/phases/phase-230-jurnal-umum-kolom-tambahan.md`.
+
 ## Referensi
 - Infra OAuth/sesi Data Usaha/rate-limit/error-handling bersama →
   `docs/architecture/architecture-accurate-integration.md`

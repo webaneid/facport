@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-04 — Dua kolom Excel ke field yang sama: kolom kedua diam-diam diabaikan (Fase 230)
+**Gejala (ditemukan saat merancang, belum terjadi di produksi):** Format_JV_v4.1 pelanggan punya "Classification 1" (R) DAN "Kategori Keuangan 1" (AF);
+setelah alias v1 ditambahkan, keduanya auto-suggest ke `attribut1`. Builder memakai `columnOf` (kolom PERTAMA yang dipetakan) → isi kolom kedua hilang tanpa galat.
+**Fix (Jurnal Umum):** `columnsOf` + `firstValueOf` — nilai pertama yang terisi dari semua kolom yang dipetakan. **Modul lain masih memakai pola `columnOf`**:
+bila menambah alias yang bisa bertabrakan dengan kolom yang sudah ada, terapkan pola yang sama di modul itu.
+Juga: spec Accurate lagi-lagi tidak mencantumkan `charField/numericField/dateField` (kini juga `journal-voucher/save.do`) padahal diterima — uji nyata dulu (lihat 2026-09-09).
+
 ## 2026-12-01 — Data kerja "hilang" setelah ganti langganan (Fase 227, ADR-0056)
 - **Gejala:** client trial diberi akses baru, Formula AutoProduksi tidak tampil, tetapi import ditolak "Nama formula sudah dipakai".
 - **Akar masalah:** data disaring `subscription_id`, padahal ganti akses membuat baris langganan baru. Cek nama sudah per Data Usaha, jadi keduanya bertentangan. Pola sama di riwayat/detail/retry/batal semua modul import dan lookup faktur lama PI/SI. Desain "1 Data Usaha" (Fase 108-110) tidak diterapkan ke filter data yang sudah ada.

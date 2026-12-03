@@ -5,6 +5,7 @@ import {
   journalNumberColumnOf,
   debitCreditRowError,
   extractDataClassificationValues,
+  journalVoucherMapping,
   type ImportRowRecord,
 } from "./journal-voucher.mapping";
 
@@ -270,5 +271,96 @@ describe("buildJournalVoucherPayload", () => {
         { accountNo: "1-10200", amount: 100000, amountType: "CREDIT" },
       ]);
     });
+  });
+});
+
+// § Fase 230 — Kolom Tambahan kepala jurnal (charField/numericField/dateField) + nama kolom Facport v1 (Format_JV_v4.1, kolom hijau R–AE).
+describe("Fase 230 — Kolom Tambahan level jurnal", () => {
+  const suggest = (cols: string[]) =>
+    Object.fromEntries(
+      cols.flatMap((c) => {
+        const key = Object.keys(journalVoucherMapping.defaultColumnMap).find((k) => k.toLowerCase() === c.toLowerCase());
+        return key ? [[c, journalVoucherMapping.defaultColumnMap[key]!]] : [];
+      }),
+    );
+
+  test("22 field kepala baru memetakan ke root (bukan detailJournalVoucher)", () => {
+    const paths = Object.entries(journalVoucherMapping.fieldToAccuratePath).filter(([f]) => f.startsWith("attributHeader"));
+    expect(paths.length).toBe(22);
+    expect(paths.every(([, p]) => /^(charField|numericField|dateField)\d+$/.test(p))).toBe(true);
+  });
+
+  test("nama kolom v1 dikenali dengan makna PERSIS v1 (posisi R–AE)", () => {
+    const m = suggest([
+      "Classification 1", "Classification 3", "Classification 4", "Classification 10",
+      "JV CLS Number1", "JV CLS Number2", "Tgl Jatuh Tempo Sebelum", "Tgl Jatuh Tempo", "Custom Character 9",
+    ]);
+    expect(m).toEqual({
+      "Classification 1": "attribut1",
+      "Classification 3": "attribut3",
+      "Classification 4": "attributHeaderKarakter1",
+      "Classification 10": "attributHeaderKarakter7",
+      "JV CLS Number1": "attributHeaderAngka1",
+      "JV CLS Number2": "attributHeaderAngka2",
+      "Tgl Jatuh Tempo Sebelum": "attributHeaderTanggal1",
+      "Tgl Jatuh Tempo": "attributHeaderTanggal2",
+      "Custom Character 9": "attributHeaderKarakter9",
+    });
+  });
+
+  const mapping = {
+    ...columnMapping,
+    "Classification 4": "attributHeaderKarakter1",
+    "Classification 5": "attributHeaderKarakter2",
+    "Classification 8": "attributHeaderKarakter5",
+    "JV CLS Number1": "attributHeaderAngka1",
+    "JV CLS Number2": "attributHeaderAngka2",
+    "Tgl Jatuh Tempo Sebelum": "attributHeaderTanggal1",
+    "Tgl Jatuh Tempo": "attributHeaderTanggal2",
+  };
+  const line = (extra: Record<string, unknown>, debit: boolean) => ({
+    "Trans Date": "21/01/2026", "Akun": "1105.14", "Transaction Number": "JV.1", "Branch": "KANTOR PUSAT",
+    ...(debit ? { "Nominal Debit": 750000 } : { "Nominal Kredit": 750000 }),
+    ...extra,
+  });
+
+  test("nilai dikirim di ROOT; ambil nilai pertama yang terisi lintas baris (ID Nasabah hanya di baris 2)", () => {
+    const payload = buildJournalVoucherPayload(
+      [
+        line({ "Classification 4": "YONATHAN", "Classification 5": "", "Classification 8": "2,4%", "Tgl Jatuh Tempo": 46028 }, true),
+        line({ "Classification 4": "YONATHAN", "Classification 5": "1272-0510-0504-0002" }, false),
+      ],
+      mapping,
+    );
+    expect(payload.charField1).toBe("YONATHAN");
+    expect(payload.charField2).toBe("1272-0510-0504-0002");
+    expect(payload.charField5).toBe("2,4%");
+    expect(payload.dateField2).toBe("06/01/2026"); // serial Excel 46028 = 6 Jan 2026
+    expect(payload).not.toHaveProperty("dateField1");
+    expect(payload).not.toHaveProperty("numericField1");
+    const lines = payload.detailJournalVoucher as Record<string, unknown>[];
+    expect(lines.every((l) => !Object.keys(l).some((k) => /^(charField|numericField|dateField)/.test(k)))).toBe(true);
+  });
+
+  test("angka: sel angka Excel tetap number; teks dikirim apa adanya (tidak menebak \"1.000\")", () => {
+    const payload = buildJournalVoucherPayload(
+      [line({ "JV CLS Number1": 12500.5, "JV CLS Number2": " 1.000 " }, true), line({}, false)],
+      mapping,
+    );
+    expect(payload.numericField1).toBe(12500.5);
+    expect(payload.numericField2).toBe("1.000");
+  });
+
+  test("tanpa kolom tambahan dipetakan → payload sama seperti sebelumnya", () => {
+    const payload = buildJournalVoucherPayload([line({}, true), line({}, false)], columnMapping);
+    expect(Object.keys(payload).some((k) => /^(charField|numericField|dateField)/.test(k))).toBe(false);
+  });
+
+  test("dua kolom Excel ke Kategori Keuangan yang sama (Classification 1 + Kategori Keuangan 1): nilai kolom kedua tidak hilang", () => {
+    const m = { ...columnMapping, "Classification 1": "attribut1", "Kategori Keuangan 1": "attribut1" };
+    const rawRows = [line({ "Classification 1": "", "Kategori Keuangan 1": "CABANG A" }, true), line({}, false)];
+    const payload = buildJournalVoucherPayload(rawRows, m);
+    expect((payload.detailJournalVoucher as Record<string, unknown>[])[0]!.dataClassification1Name).toBe("CABANG A");
+    expect(extractDataClassificationValues(rawRows[0]!, m)).toEqual([{ index: 1, name: "CABANG A" }]);
   });
 });

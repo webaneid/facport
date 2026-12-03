@@ -28,7 +28,7 @@ type EditableRow = {
 
 // § HARUS SINKRON dengan `journalVoucherMapping` di
 // `apps/api/src/lib/import-mapping/journal-voucher.mapping.ts`.
-export const DATE_INTERNAL_FIELDS = new Set(["transDate"]);
+export const DATE_INTERNAL_FIELDS = new Set(["transDate", "attributHeaderTanggal1", "attributHeaderTanggal2"]); // § Fase 230
 const EXCEL_EPOCH_UTC_MS = Date.UTC(1899, 11, 30);
 export const REQUIRED_INTERNAL_FIELDS = new Set(["transDate", "journalNumber", "branchName", "lineAccountNo", "lineDebitAmount", "lineCreditAmount"]);
 
@@ -57,6 +57,28 @@ const FIELD_HINTS: Record<string, string> = {
   attribut8: "Kategori Keuangan 8, harus PERSIS terdaftar di Accurate",
   attribut9: "Kategori Keuangan 9, harus PERSIS terdaftar di Accurate",
   attribut10: "Kategori Keuangan 10, harus PERSIS terdaftar di Accurate",
+  attributHeaderKarakter1: "Kolom Tambahan teks 1 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter2: "Kolom Tambahan teks 2 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter3: "Kolom Tambahan teks 3 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter4: "Kolom Tambahan teks 4 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter5: "Kolom Tambahan teks 5 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter6: "Kolom Tambahan teks 6 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter7: "Kolom Tambahan teks 7 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter8: "Kolom Tambahan teks 8 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter9: "Kolom Tambahan teks 9 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderKarakter10: "Kolom Tambahan teks 10 (level jurnal) — cukup diisi di salah satu baris jurnal",
+  attributHeaderAngka1: "Kolom Tambahan angka 1 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka2: "Kolom Tambahan angka 2 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka3: "Kolom Tambahan angka 3 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka4: "Kolom Tambahan angka 4 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka5: "Kolom Tambahan angka 5 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka6: "Kolom Tambahan angka 6 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka7: "Kolom Tambahan angka 7 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka8: "Kolom Tambahan angka 8 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka9: "Kolom Tambahan angka 9 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderAngka10: "Kolom Tambahan angka 10 (level jurnal) — angka saja, tanpa titik ribuan",
+  attributHeaderTanggal1: "Kolom Tambahan tanggal 1 (level jurnal), format DD/MM/YYYY",
+  attributHeaderTanggal2: "Kolom Tambahan tanggal 2 (level jurnal), format DD/MM/YYYY",
 };
 
 function toDisplayDate(value: unknown): string {
