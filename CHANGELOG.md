@@ -1,3 +1,11 @@
+## <small>2.56.2 (2026-12-08)</small>
+
+* Merge develop: template Konverter Jurnal Umum (Deskripsi_Jurnal/Memo) ([b22f236](https://github.com/webaneid/facport/commit/b22f236))
+* fix(web): template Konverter Jurnal Umum — kolom Deskripsi_Jurnal (header) & Memo (baris), urutan se ([a8cf218](https://github.com/webaneid/facport/commit/a8cf218))
+* docs: Fase 232 — edit formula selama trial dibiarkan (keputusan user) ([780ebdd](https://github.com/webaneid/facport/commit/780ebdd))
+* docs: Fase 232 dirilis v2.56.1 dan deployed ([3abdbeb](https://github.com/webaneid/facport/commit/3abdbeb))
+* docs: Status Terkini 2026-12-04 — produksi v2.56.1, Fase 229-232 live, daftar tunggu ([da3972e](https://github.com/webaneid/facport/commit/da3972e))
+
 ## <small>2.56.1 (2026-12-03)</small>
 
 * chore: rilis Fase 232 (celah kuota trial + aturan trial AutoProduksi) ([8546e98](https://github.com/webaneid/facport/commit/8546e98))
