@@ -32,15 +32,15 @@ export const journalVoucherType: ConverterType<JournalVoucherCtx> = {
     "<b>Jurnal Umum.</b> Tiap baris = satu akun dengan nilai di kolom <b>Debit</b> ATAU <b>Kredit</b> (salah satu, " +
     "bukan keduanya). Baris dengan No_Jurnal sama digabung jadi satu jurnal, dan <b>debit harus sama dengan " +
     "kredit</b> — jurnal tidak balance akan ditolak. Multi-currency: isi Mata_Uang & Kurs; saldo dihitung dalam " +
-    "IDR (nilai × kurs). Kolom <b>Project</b> & <b>Departemen</b> opsional. Untuk menautkan baris ke pemasok/" +
+    "IDR (nilai × kurs). <b>Memo</b> = catatan per baris akun (kolom Memo di Accurate), <b>Deskripsi_Jurnal</b> = deskripsi satu jurnal (kolom Description di Accurate). Kolom <b>Project</b> & <b>Departemen</b> opsional. Untuk menautkan baris ke pemasok/" +
     "pelanggan, isi <b>Tipe_Subsidiary</b> (Pemasok/Pelanggan) & <b>ID_Subsidiary</b> — biasanya pada baris akun " +
     "hutang/piutang.",
-  headers: ["No_Jurnal", "Tanggal", "Akun", "Debit", "Kredit", "Keterangan", "Memo_Jurnal", "Mata_Uang", "Kurs", "Project", "Departemen", "Tipe_Subsidiary", "ID_Subsidiary"],
+  headers: ["No_Jurnal", "Tanggal", "Akun", "Debit", "Kredit", "Deskripsi_Jurnal", "Memo", "Mata_Uang", "Kurs", "Project", "Departemen", "Tipe_Subsidiary", "ID_Subsidiary"],
   examples: [
-    ["JV/2026/001", "2026-01-31", "6300-001", 500000, 0, "Penyusutan kendaraan", "Penyusutan Januari", "IDR", 1, "PRJ-01", "DEPT-01", "", ""],
-    ["JV/2026/001", "2026-01-31", "1602-002", 0, 500000, "Akumulasi penyusutan", "Penyusutan Januari", "IDR", 1, "PRJ-01", "DEPT-01", "", ""],
-    ["JV/2026/002", "2026-01-31", "5100-001", 1200000, 0, "Reklasifikasi biaya", "Koreksi", "IDR", 1, "", "", "", ""],
-    ["JV/2026/002", "2026-01-31", "6200-001", 0, 1200000, "Reklasifikasi biaya", "Koreksi", "IDR", 1, "", "", "", ""],
+    ["JV/2026/001", "2026-01-31", "6300-001", 500000, 0, "Penyusutan Januari", "Penyusutan kendaraan", "IDR", 1, "PRJ-01", "DEPT-01", "", ""],
+    ["JV/2026/001", "2026-01-31", "1602-002", 0, 500000, "Penyusutan Januari", "Akumulasi penyusutan", "IDR", 1, "PRJ-01", "DEPT-01", "", ""],
+    ["JV/2026/002", "2026-01-31", "5100-001", 1200000, 0, "Koreksi", "Reklasifikasi biaya", "IDR", 1, "", "", "", ""],
+    ["JV/2026/002", "2026-01-31", "6200-001", 0, 1200000, "Koreksi", "Reklasifikasi biaya", "IDR", 1, "", "", "", ""],
   ],
   sheetName: "Jurnal Umum",
   fileName: "import_jurnal_umum_accurate5.xml",
@@ -76,7 +76,7 @@ export const journalVoucherType: ConverterType<JournalVoucherCtx> = {
       const base = round2(prime * rate);
       const line: JournalVoucherLine = {
         akun: str(r.Akun),
-        desc: str(r.Keterangan),
+        desc: str(r.Memo) || str(r.Keterangan), // Keterangan = nama lama, tetap diterima agar template lama tidak rusak
         cur,
         rate,
         prime,
@@ -89,7 +89,7 @@ export const journalVoucherType: ConverterType<JournalVoucherCtx> = {
       if (line.subID && !/(pemasok|vendor|supplier|pelanggan|customer|pembeli)/i.test(line.subType)) {
         warnings.push("Baris " + ln + " (" + jv + "): ID Subsidiary diisi tapi Tipe Subsidiary tak dikenal — isi 'Pelanggan' atau 'Pemasok'.");
       }
-      const head: JournalVoucherHead = { jv, date, memo: str(r.Memo_Jurnal) };
+      const head: JournalVoucherHead = { jv, date, memo: str(r.Deskripsi_Jurnal) || str(r.Memo_Jurnal) }; // Memo_Jurnal = nama lama
       if (!groups[jv]) {
         groups[jv] = { head, lines: [] };
         order.push(jv);
