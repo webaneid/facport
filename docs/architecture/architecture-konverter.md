@@ -41,6 +41,7 @@ Envelope XML SELALU sama untuk semua tipe:
 
 **Catatan bisnis khusus per tipe (WAJIB diporting, bukan cuma struktur XML-nya):**
 - `journalvoucher` (JV) — validasi WAJIB debit=kredit per dokumen (balance check), tolak kalau tidak balance.
+  - Kolom template (2026-12-09, permintaan client): `Deskripsi_Jurnal` (kolom F, per jurnal → `<TRANSDESCRIPTION>`, = Description di Accurate Desktop) lalu `Memo` (kolom G, per baris akun → `<ACCOUNTLINE><DESCRIPTION>`, = Memo di Accurate). JANGAN dibalik: nama lama `Memo_Jurnal`/`Keterangan` membingungkan client (Memo_Jurnal ternyata dikira Memo baris). Nama lama tetap diterima saat upload (fallback) agar template lama tidak rusak.
 - `customerreceipt`/`vendorpayment`/`purchasereturn`/`salesreturn`/`deliveryorder`(referensi SO)/`receiveitem`(referensi PO)
   — merujuk dokumen Accurate yang SUDAH ADA (`No_Faktur`, `No_SO`, `No_PO`, dst) — nomor harus PERSIS cocok, TAPI
   **TIDAK divalidasi eksistensinya** di sisi kita (tidak ada koneksi Accurate untuk cek) — Accurate Desktop sendiri
