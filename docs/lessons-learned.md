@@ -6575,3 +6575,8 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Akar:** status perantara diset di route, dikerjakan job terpisah; tiap `return` dini, kegagalan kirim job, worker mati, atau galat tak terduga meninggalkannya tanpa pemulih. Perbaikan parsial 2026-09 (Sentry) hanya membuatnya terlihat.
 - **Aturan:** setiap status perantara wajib punya (a) pengembalian eksplisit di jalur gagal yang dikenal dan (b) pemulih berkala yang memeriksa "status perantara tanpa job hidup". Pemulihan hanya mengembalikan status dan tidak menghapus apa pun di sistem luar, supaya selalu aman dijalankan.
 
+## 2026-12-12 — "Cek lalu ubah" untuk status job harus satu UPDATE bersyarat; guard per-modul pasti ketinggalan (Fase 236)
+- **Temuan:** perbaikan 2026-09-27 menambah guard `BATCH_BUSY` pada Retry hanya di PI/SI; audit 12-12 menemukan 23 dari 26 modul Retry tanpa cek status sama sekali, dan 3 yang ber-guard pun tidak atomik (dua Retry serentak sama-sama lolos).
+- **Mengapa bertahan 2,5 bulan:** guard ditulis per-route, dicatat sebagai temuan "Medium", tak ada tes yang memaksa modul baru memilikinya.
+- **Aturan:** transisi status yang memulai pekerjaan (`→ processing`) = SATU `UPDATE … WHERE status NOT IN (…) RETURNING` lewat helper bersama (`claimBatchForRetry`), plus tes pagar yang memindai semua route. Temuan audit "ada di sebagian modul" harus dijawab dengan helper + pagar, bukan menambal modul satu per satu.
+

@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db } from "../lib/db";
+import { claimBatchForRetry } from "../lib/claim-batch";
 import { getCancelResult } from "../lib/import-cancel-result";
 import { importBatches, importBatchRows, auditLogs } from "../db/schema";
 import { permissionPlugin } from "../lib/permission";
@@ -303,7 +304,10 @@ export const salesInvoiceImportRoute = new Elysia()
         return budgetCheck.body;
       }
 
-      await db.update(importBatches).set({ status: "processing", completedAt: null, subscriptionId: subscription.id }).where(eq(importBatches.id, batch.id));
+      if (!(await claimBatchForRetry(batch.id, subscription.id))) {
+        set.status = 409;
+        return { code: "BATCH_BUSY" };
+      }
       await enqueueAccurateJob(JOBS.IMPORT_TO_ACCURATE, { batchId: batch.id });
       return { batchId: batch.id, status: "processing" };
     },
