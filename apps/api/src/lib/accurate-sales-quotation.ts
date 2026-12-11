@@ -268,14 +268,13 @@ export function parseSalesQuotationDetail(raw: RawQuotation | null | undefined, 
   if (items.length > MAX_QUOTATION_LINES) {
     throw new Error(`${docLabel} "${quotationNumber}" punya ${items.length} baris item — melebihi batas ${MAX_QUOTATION_LINES} baris untuk pengambilan otomatis. Isi baris item di Excel secara manual.`);
   }
-  // § Sisa yang boleh diproses (Delivery Order) — TERBUKTI dari respons asli production (kasus client 2026-10-20: DO 10 pcs, retur 3): baris DO membawa kelompok field
-  // `available*` yang sudah dihitung Accurate sendiri (setelah retur & penagihan sebelumnya): `availableQuantity` (7), `availableUnitPrice`, `availableItemUnitName`,
-  // `availableItemCashDiscount`; `quantity`/`quantityDefault` = kuantitas ASLI (10), `returnQuantity` = 3, `invoiceQuantity` = 0. Faktur dari DO memakai kelompok ini;
-  // baris dengan sisa 0 dilewati. Berlaku HANYA untuk DO (bentuk SO/SQ belum terbukti — kuantitas asli tetap dipakai).
-  const isPurchaseDoc = docLabel === "Pesanan Pembelian" || docLabel === "Penerimaan Barang"; // sisa & ID baris terbukti uji nyata Fase 225/226
-  const useAvailable = docLabel === "Pengiriman" || isPurchaseDoc;
+  // § Sisa yang boleh diproses — TERBUKTI dari respons asli: baris DO membawa kelompok `available*` yang sudah dihitung Accurate sendiri (kasus client 2026-10-20:
+  // DO 10 pcs, retur 3): `availableQuantity` (7), `availableUnitPrice`, `availableItemUnitName`, `availableItemCashDiscount`; `quantity` = kuantitas ASLI (10).
+  // Fase 233 (uji nyata Accurate dev 2026-12-12): Sales Order dan Sales Quotation membawa kelompok yang SAMA, dan ID baris (`id`) bisa dikirim balik sebagai
+  // `salesOrderDetailId`/`deliveryOrderDetailId`/`salesQuotationDetailId` — tanpanya baris Item No kembar tertaut ke baris pertama tanpa error. Jadi SEMUA
+  // jenis dokumen sumber memakai sisa, melewati baris habis (sisa 0), dan membawa `sourceDetailId` (Fase 225/226 sudah begitu untuk dokumen pembelian).
   const mapped = items.map((it, index): SalesQuotationLine | null => {
-    const available = useAvailable ? num(it.availableQuantity) : null;
+    const available = num(it.availableQuantity);
     if (available !== null && available <= 0) return null; // sudah habis diretur/ditagih
     const itemNo = text(it.item?.no) ?? text(it.itemNo);
     const unitName = (available !== null ? text(it.availableItemUnitName) : null) ?? text(it.itemUnit?.name) ?? text(it.unit?.name) ?? text(it.itemUnitName);
@@ -303,18 +302,21 @@ export function parseSalesQuotationDetail(raw: RawQuotation | null | undefined, 
     // pembulatan di Accurate, jadi bila persen ada, hanya persen yang ditarik.
     if (extras.itemDiscPercent !== undefined) extras.itemCashDiscount = undefined;
     for (const [k, v] of Object.entries(extras)) if (v !== undefined) (line as Record<string, unknown>)[k] = v;
-    if (isPurchaseDoc) {
-      const id = num(it.id);
-      if (id === null) throw new Error(`ID baris ${docLabel.toLowerCase()} "${quotationNumber}" tidak terbaca dari Accurate — isi kolom item di Excel secara manual.`);
-      line.sourceDetailId = id;
-    }
+    const detailId = num(it.id);
+    if (detailId === null) throw new Error(`ID baris ${docLabel.toLowerCase()} "${quotationNumber}" tidak terbaca dari Accurate — isi kolom item di Excel secara manual.`);
+    line.sourceDetailId = detailId;
     const lineExtra = readLineExtras(it);
     if (Object.keys(lineExtra).length > 0) line.extra = lineExtra;
     return line;
   });
   const lines = mapped.filter((l): l is SalesQuotationLine => l !== null);
-  if (useAvailable && lines.length === 0) {
-    const reason = docLabel === "Pesanan Pembelian" ? "diterima — semua barangnya sudah diterima atau ditutup" : "ditagih — semua barangnya sudah ditagih atau diretur";
+  if (lines.length === 0) {
+    const reason =
+      docLabel === "Pesanan Pembelian"
+        ? "diterima — semua barangnya sudah diterima atau ditutup"
+        : docLabel === "Penawaran"
+          ? "diproses — semua barangnya sudah dipesan atau ditagih"
+          : "ditagih — semua barangnya sudah ditagih atau diretur";
     throw new Error(`${docLabel} "${quotationNumber}" tidak punya sisa yang bisa ${reason}.`);
   }
 
@@ -350,6 +352,21 @@ export function parseSalesQuotationDetail(raw: RawQuotation | null | undefined, 
 
   const headerExtra = readHeaderExtras(raw);
   return { header, lines, expenses, ...(Object.keys(headerExtra).length > 0 ? { headerExtra } : {}) };
+}
+
+/** Baris dokumen sumber yang masih punya sisa, untuk mengenali Item No kembar pada baris MANUAL (Fase 233). Toleran: baris yang tak terbaca dilewati. */
+export type SourceCandidate = { id: number; itemNo: string; available: number };
+
+export function parseSourceCandidates(raw: RawQuotation | null | undefined): SourceCandidate[] {
+  const out: SourceCandidate[] = [];
+  for (const it of raw?.detailItem ?? []) {
+    const id = num(it.id);
+    const itemNo = text(it.item?.no) ?? text(it.itemNo);
+    const available = num(it.availableQuantity) ?? num(it.quantity);
+    if (id === null || !itemNo || available === null || available <= 0) continue;
+    out.push({ id, itemNo, available });
+  }
+  return out;
 }
 
 /** Kompatibilitas Fase 169 — hanya baris item. */

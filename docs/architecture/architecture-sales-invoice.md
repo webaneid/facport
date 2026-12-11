@@ -485,6 +485,8 @@ Client meminta 13 nama kolom template diubah mengikuti referensi mereka (`templa
 - Test pengaman: seluruh kolom template harus ter-map otomatis ke field yang dikenal; semua pasangan nama baru/lama ter-map ke field yang sama.
 - Hanya nama header yang berubah; nama field internal/Accurate tidak tersentuh.
 
+> **Fase 233 (2026-12-12):** perluasan di bawah kini mengirim `*DetailId` per baris dan memakai SISA (`available*`) untuk SQ/SO/DO; baris manual ber-Item No kembar gagal jelas. Lihat `architecture-source-line-resolution.md` § 6.
+
 ## Fase 198 (Tahap A, B, C selesai 2026-10-20) — Tarik isi dari dokumen sumber (SQ/SO/DO) cukup dengan nomornya
 Permintaan client: isi salah satu nomor sumber (Sales Quot / Sales Order / Delivery Order) di baris faktur, kolom item kosong → isi sumber ditarik dari Accurate. Mengikuti persis Sales Order ← Sales Quotation (`architecture-sales-order.md` § Fase 169/172): Excel menang, salah satu kolom item terisi = seluruhnya dari Excel (faktur parsial), kolom lain berlaku ke semua baris hasil perluasan, header/atribut baris/Beban ditarik seperti Fase 172. Bukan penautan baris kembar (itu Fase 196, ditunda).
 - **Prioritas bila beberapa nomor sumber terisi:** DO > SO > SQ (aturan Accurate untuk field `detailItem.deliveryOrderNumber/salesOrderNumber/salesQuotationNumber`); ketiga nomor tetap dikirim.

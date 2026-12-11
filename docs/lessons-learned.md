@@ -6564,3 +6564,9 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Aturan 5 — klaim awal yang salah:** "v1 memakai 5 worker paralel" dan "bulk-save mungkin penyebabnya" keduanya salah (mode slave tidak terbukti dipakai; `bulk-save.do` sama lajunya dengan `save.do` serial karena Accurate memproses isi bulk berurutan). Kesimpulan kecepatan hanya boleh keluar setelah ada angka dari kondisi yang sama.
 - **Aturan 6 — celah observabilitas:** log hanya mencatat request `save`/lambat/gagal, jadi jumlah request per batch dan permintaan non-simpan yang cepat tak terlihat; log kontainer hilang tiap deploy sehingga batch sebelum deploy tak bisa dianalisis ulang. Query diagnosa produksi: baca-saja, tanpa data pribadi (ganti angka di pesan galat dengan `#` lewat `regexp_replace`).
 - **Terbuka:** Sales Return produksi ±3,2 dok/dtk vs dev ±8 belum terjelaskan; `findDataClassificationByName` tidak di-cache antar dokumen (+1 request per kolom Kategori Keuangan terisi); usulan pencatatan request per batch. Semua menunggu persetujuan user.
+
+## 2026-12-12 — Tarik dari dokumen sumber tanpa ID baris menautkan ke baris yang salah, diam-diam (Fase 233)
+- **Temuan (uji nyata Accurate dev):** Sales Invoice ← SO/DO/SQ dan Sales Order ← SQ hanya mengirim nomor sumber. Sumber ber-Item No kembar: baris manual tertaut ke baris pertama; setelah baris pertama habis, pengiriman baris kedua tetap tertaut ke baris pertama (tanpa error untuk SO/SQ, ditolak "melebihi yang dikirim" untuk DO).
+- **Mengapa lolos:** Fase 198 hanya menguji tarikan penuh pertama (Accurate mencocokkan berurutan, hasilnya benar) dan asumsi "bentuk SO/SQ belum terbukti" tidak pernah diuji ulang setelah ada database Accurate.
+- **Aturan:** setiap relasi dokumen-sumber diuji dengan sumber ber-Item No kembar dalam 3 keadaan: penuh, sebagian sudah diproses, dan baris manual. Detail → `architecture-source-line-resolution.md` § 6.
+

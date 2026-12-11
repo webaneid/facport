@@ -2,6 +2,8 @@ import type { SalesQuotationDetail } from "../accurate-sales-quotation";
 import { expandQuotationEntry, QUOTATION_HEADER_KEYS } from "./sales-order.mapping";
 import { salesInvoiceMapping } from "./sales-invoice.mapping";
 import { applySourceHeaderExtras, applySourceLineExtras } from "./source-extras";
+import { resolveManualRowSourceIds } from "./source-manual-rows";
+import type { SourceCandidate } from "../accurate-sales-quotation";
 
 // § Fase 198, architecture-sales-invoice.md § "Fase 198" — Sales Invoice menarik isi dokumen sumber (SQ / SO / DO) cukup dengan nomornya.
 // Pola Fase 169/172 (Sales Order ← Sales Quotation): baris dengan SALAH SATU nomor sumber terisi DAN keenam kolom item kosong diperluas
@@ -20,6 +22,14 @@ const SOURCES: { kind: SourceKind; field: string; entryKey: string }[] = [
 // Sumber yang SUDAH bisa diperluas. Sumber berprioritas tinggi yang belum didukung TIDAK boleh dilewati demi sumber di bawahnya (Accurate
 // akan menautkan ke sumber berprioritas tinggi → isi yang ditarik bisa tidak cocok), jadi baris itu diperlakukan biasa (item wajib diisi).
 export const SUPPORTED_SOURCE_KINDS: ReadonlySet<SourceKind> = new Set<SourceKind>(["salesQuotation", "salesOrder", "deliveryOrder"]);
+
+// § Fase 233 — nama field ID baris di `detailItem` Sales Invoice (terbukti uji nyata Accurate dev 2026-12-12) dan nama dokumen untuk pesan galat.
+export const SOURCE_DETAIL_ID_FIELD: Record<SourceKind, string> = {
+  deliveryOrder: "deliveryOrderDetailId",
+  salesOrder: "salesOrderDetailId",
+  salesQuotation: "salesQuotationDetailId",
+};
+const SOURCE_LABEL: Record<SourceKind, string> = { deliveryOrder: "Delivery Order", salesOrder: "Sales Order", salesQuotation: "Sales Quotation" };
 
 export const SOURCE_EXPANDABLE_FIELDS = ["itemNo", "itemName", "unitPrice", "itemNotes", "quantity", "itemUnitName"] as const;
 // Subset `requiredFields` Sales Invoice yang dikecualikan untuk baris perluasan. `warehouseName` TIDAK dikecualikan untuk SQ/SO (baris penawaran/pesanan
@@ -77,11 +87,14 @@ export async function expandSourceRowsInPayload(
   rawRows: Record<string, unknown>[],
   columnMapping: Record<string, string>,
   fetchers: SourceFetchers,
+  // § Fase 233 — opsional (tanpa ini baris manual tidak diperiksa): baris-bersisa sumber untuk mengenali Item No kembar pada baris manual.
+  fetchCandidates?: (kind: SourceKind, number: string) => Promise<SourceCandidate[]>,
 ): Promise<number[]> {
   const detailItem = payload.detailItem as Record<string, unknown>[] | undefined;
   const offsets: number[] = [];
   if (!detailItem) return offsets;
   const cache = new Map<string, SalesQuotationDetail>();
+  const candidateCache = new Map<string, SourceCandidate[]>();
   const expanded: Record<string, unknown>[] = [];
   const used: { entryKey: string; number: string; detail: SalesQuotationDetail }[] = [];
   for (let i = 0; i < detailItem.length; i++) {
@@ -89,6 +102,16 @@ export async function expandSourceRowsInPayload(
     offsets.push(expanded.length);
     const rawRow = rawRows[i] ?? {};
     if (!isSourceExpansionRow(rawRow, columnMapping)) {
+      // Baris manual yang menautkan nomor sumber: kirim ID baris bila tak ambigu, gagal jelas bila Item No kembar (Fase 233).
+      const manualSource = fetchCandidates ? sourceOfRow(rawRow, columnMapping) : null;
+      if (manualSource && fetchCandidates) {
+        await resolveManualRowSourceIds(
+          entry,
+          { kindKey: manualSource.kind, number: manualSource.number, label: SOURCE_LABEL[manualSource.kind], idField: SOURCE_DETAIL_ID_FIELD[manualSource.kind] },
+          (kindKey, number) => fetchCandidates(kindKey as SourceKind, number),
+          candidateCache,
+        );
+      }
       expanded.push(entry);
       continue;
     }
@@ -116,7 +139,11 @@ export async function expandSourceRowsInPayload(
       });
     }
     // § Fase 198 (lanjutan, sedang) — atribut tambahan baris (Kategori Keuangan, custom karakter/angka, PPnBM): hanya mengisi yang KOSONG di Excel.
-    entries.forEach((e, k) => applySourceLineExtras(e, detail!.lines[k]!, { includeCustomFields: true }));
+    entries.forEach((e, k) => {
+      const lineId = detail!.lines[k]!.sourceDetailId;
+      if (lineId !== undefined) e[SOURCE_DETAIL_ID_FIELD[source.kind]] = lineId; // Fase 233: tautan ke baris sumber yang TEPAT
+      applySourceLineExtras(e, detail!.lines[k]!, { includeCustomFields: true });
+    });
     expanded.push(...entries);
   }
   payload.detailItem = expanded;

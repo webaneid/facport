@@ -1,6 +1,6 @@
 # Fase 196 — Penautan baris dokumen sumber otomatis (generalisasi "pengganti VLOOKUP")
 
-**Status:** Partial (2026-12-12) — relasi 1–4 selesai lewat Fase 158/171/225/226; sisa SI←DO/SO/SQ, SO←SQ, PI←PR, PO←PR belum; hambatan database Accurate sudah hilang (dev "Webane Indonesia")
+**Status:** Partial (2026-12-12) — relasi 1–4 selesai lewat Fase 158/171/225/226, SI←DO/SO/SQ dan SO←SQ lewat Fase 233 (belum dirilis); sisa PI←PR dan PO←PR (menunggu permintaan client)
 **Mulai:** -
 **Selesai:** -
 

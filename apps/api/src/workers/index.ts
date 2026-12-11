@@ -200,6 +200,7 @@ import {
 // pattern, TANPA findExisting/append seperti Sales Invoice — tidak ada
 // dampak GL/stok, 2 quotation nominal sama bukan duplikat).
 import { saveSalesQuotation, getSalesQuotationByNumber } from "../lib/accurate-sales-quotation";
+import { getSalesSourceCandidates } from "../lib/accurate-source-candidates";
 import { AccurateTimeoutError } from "../lib/accurate-http";
 import { settleTimedOutGroup } from "../lib/accurate-timeout-settle";
 import { annotatePaymentFailure } from "../lib/payment-error-context";
@@ -1202,7 +1203,7 @@ export async function processSalesInvoiceGroup(
     salesQuotation: (number) => getSalesQuotationByNumber(ctx, number),
     salesOrder: (number) => getSalesOrderByNumber(ctx, number),
     deliveryOrder: (number) => getDeliveryOrderByNumber(ctx, number),
-  });
+  }, (kind, number) => getSalesSourceCandidates(ctx, kind, number)); // Fase 233: baris manual Item No kembar → ID baris atau gagal jelas
 
   const customerNo = String(payload.customerNo ?? "");
   if (customerNo) {
@@ -1742,7 +1743,7 @@ export async function processSalesOrderGroup(
   // § Fase 169 — baris dengan "Sales Quot No" terisi dan kolom item kosong diperluas dari isi penawaran di Accurate (gagal jelas kalau
   // penawaran tidak ketemu/tidak terbaca — tidak pernah mengirim baris setengah). Barang hasil perluasan sudah ada di Accurate, jadi
   // loop auto-create item di bawah (berbasis kolom Excel) otomatis melewatinya.
-  await expandQuotationRowsInPayload(payload, rawRows, columnMapping, (number) => getSalesQuotationByNumber(ctx, number));
+  await expandQuotationRowsInPayload(payload, rawRows, columnMapping, (number) => getSalesQuotationByNumber(ctx, number), (number) => getSalesSourceCandidates(ctx, "salesQuotation", number));
 
   const customerNo = String(payload.customerNo ?? "");
   if (customerNo) {

@@ -1,20 +1,20 @@
 import { describe, test, expect } from "bun:test";
-import { parseSalesQuotationLines, parseSalesQuotationDetail, summarizeSourceShape, MAX_QUOTATION_LINES } from "./accurate-sales-quotation";
+import { parseSalesQuotationLines, parseSalesQuotationDetail, parseSourceCandidates, summarizeSourceShape, MAX_QUOTATION_LINES } from "./accurate-sales-quotation";
 
 // § Fase 169 — parser KETAT: bentuk respons `sales-quotation/detail.do` belum diverifikasi dengan respons asli, jadi data yang tidak
 // terbaca lengkap TIDAK BOLEH lolos jadi baris setengah (harga 0 diam-diam = data akuntansi salah).
 describe("parseSalesQuotationLines", () => {
-  const line = { item: { no: "A-1" }, detailName: "Barang A", detailNotes: "cat", unitPrice: 5000, quantity: 10, itemUnit: { name: "PCS" } };
+  const line = { id: 1, item: { no: "A-1" }, detailName: "Barang A", detailNotes: "cat", unitPrice: 5000, quantity: 10, itemUnit: { name: "PCS" } };
 
   test("bentuk utama (item.no, itemUnit.name) terbaca lengkap; angka string dikonversi; nama/catatan kosong jadi null", () => {
     expect(parseSalesQuotationLines({ detailItem: [line, { ...line, item: { no: "B-2" }, detailName: " ", detailNotes: null, unitPrice: "7500.5", quantity: "3" }] }, "SQ-1")).toEqual([
-      { itemNo: "A-1", itemName: "Barang A", unitPrice: 5000, quantity: 10, unitName: "PCS", notes: "cat" },
-      { itemNo: "B-2", itemName: null, unitPrice: 7500.5, quantity: 3, unitName: "PCS", notes: null },
+      { itemNo: "A-1", itemName: "Barang A", unitPrice: 5000, quantity: 10, unitName: "PCS", notes: "cat", sourceDetailId: 1 },
+      { itemNo: "B-2", itemName: null, unitPrice: 7500.5, quantity: 3, unitName: "PCS", notes: null, sourceDetailId: 1 },
     ]);
   });
 
   test("bentuk cadangan (itemNo flat, unit.name / itemUnitName) juga terbaca", () => {
-    const flat = { itemNo: "C-3", unitPrice: 1, quantity: 2, itemUnitName: "BOX" };
+    const flat = { id: 1, itemNo: "C-3", unitPrice: 1, quantity: 2, itemUnitName: "BOX" };
     expect(parseSalesQuotationLines({ detailItem: [flat, { ...flat, itemNo: "D-4", itemUnitName: undefined, unit: { name: "DUS" } }] }, "SQ-1").map((l) => l.unitName)).toEqual(["BOX", "DUS"]);
   });
 
@@ -33,7 +33,7 @@ describe("parseSalesQuotationLines", () => {
 });
 
 describe("parseSalesQuotationLines — batas jumlah baris (security review Fase 169)", () => {
-  const line = { item: { no: "A-1" }, unitPrice: 1, quantity: 1, itemUnit: { name: "PCS" } };
+  const line = { id: 1, item: { no: "A-1" }, unitPrice: 1, quantity: 1, itemUnit: { name: "PCS" } };
   test("tepat di batas lolos; satu baris di atas batas ditolak dengan pesan jelas", () => {
     expect(parseSalesQuotationLines({ detailItem: Array.from({ length: MAX_QUOTATION_LINES }, () => line) }, "SQ-1")).toHaveLength(MAX_QUOTATION_LINES);
     expect(() => parseSalesQuotationLines({ detailItem: Array.from({ length: MAX_QUOTATION_LINES + 1 }, () => line) }, "SQ-1")).toThrow(/melebihi batas 500/);
@@ -42,7 +42,7 @@ describe("parseSalesQuotationLines — batas jumlah baris (security review Fase 
 
 // § Fase 172 — atribut tambahan: bentuk respons belum terverifikasi → yang tidak terbaca TIDAK ditarik (bukan error), kecuali Beban.
 describe("parseSalesQuotationDetail — header, atribut baris, Beban", () => {
-  const line = { item: { no: "A-1" }, unitPrice: 5000, quantity: 10, itemUnit: { name: "PCS" } };
+  const line = { id: 1, item: { no: "A-1" }, unitPrice: 5000, quantity: 10, itemUnit: { name: "PCS" } };
 
   test("header dibaca dari relasi nested (paymentTerm.name, currency.code) maupun bentuk datar; diskon 0 tidak ditarik", () => {
     const nested = parseSalesQuotationDetail(
@@ -69,7 +69,7 @@ describe("parseSalesQuotationDetail — header, atribut baris, Beban", () => {
     expect(d.lines[0]).toMatchObject({ departmentName: "Penjualan", projectNo: "PRJ-1", salesmanListNumber: ["S-1", "S-2"], itemDiscPercent: "2", useTax1: true, useTax3: true });
     // persen & nominal sama-sama ada (pola respons asli) → hanya persen
     expect(d.lines[0]).not.toHaveProperty("itemCashDiscount");
-    expect(Object.keys(d.lines[1]!).sort()).toEqual(["itemName", "itemNo", "notes", "quantity", "unitName", "unitPrice"]);
+    expect(Object.keys(d.lines[1]!).sort()).toEqual(["itemName", "itemNo", "notes", "quantity", "sourceDetailId", "unitName", "unitPrice"]);
   });
 
   test("Beban penawaran terbaca; baris Beban yang akun/jumlahnya tidak terbaca → GAGAL jelas (data akuntansi, tidak ditebak)", () => {
@@ -91,7 +91,7 @@ describe("parseSalesQuotationDetail — label dokumen (Pesanan)", () => {
 
 // § Fase 198 tahap C — gudang baris dibaca bila ada (dipakai sumber Delivery Order); label "Pengiriman".
 describe("parseSalesQuotationDetail — gudang & label Pengiriman", () => {
-  const base = { item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
+  const base = { id: 1, item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
   test("warehouse.name / warehouseName dibaca; tanpa gudang = tidak ada field (bukan error)", () => {
     expect(parseSalesQuotationDetail({ detailItem: [{ ...base, warehouse: { name: "Gudang A" } }] }, "DO-1", "Pengiriman").lines[0]!.warehouseName).toBe("Gudang A");
     expect(parseSalesQuotationDetail({ detailItem: [{ ...base, warehouseName: "Gudang B" }] }, "DO-1", "Pengiriman").lines[0]!.warehouseName).toBe("Gudang B");
@@ -104,7 +104,7 @@ describe("parseSalesQuotationDetail — gudang & label Pengiriman", () => {
 
 // § Fase 198 (lanjutan) — pajak & kurs header: hanya nilai bertipe benar yang dibaca; sisanya TIDAK ditarik (bukan galat).
 describe("parseSalesQuotationDetail — inclusiveTax / taxable / rate", () => {
-  const line = { item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
+  const line = { id: 1, item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
   test("boolean dan kurs positif dibaca", () => {
     const { header } = parseSalesQuotationDetail({ detailItem: [line], inclusiveTax: true, taxable: false, rate: 15500 }, "SQ-1");
     expect(header).toMatchObject({ inclusiveTax: true, taxable: false, rate: 15500 });
@@ -119,7 +119,7 @@ describe("parseSalesQuotationDetail — inclusiveTax / taxable / rate", () => {
 
 // § Fase 198 (lanjutan, sedang) — atribut tambahan baris/header, PPnBM, departemen Beban: dibaca toleran.
 describe("parseSalesQuotationDetail — atribut tambahan", () => {
-  const base = { item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
+  const base = { id: 1, item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
   test("baris: klasifikasi (objek & string datar), karakter, angka (0 diabaikan), PPnBM → line.extra dengan nama field TULIS", () => {
     const { lines } = parseSalesQuotationDetail(
       {
@@ -162,7 +162,7 @@ describe("parseSalesQuotationDetail — atribut tambahan", () => {
 
 // § Fase 198 (lanjutan, rendah) — pengiriman & cabang header; shipDate hanya format dd/MM/yyyy.
 describe("parseSalesQuotationDetail — pengiriman & cabang", () => {
-  const line = { item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
+  const line = { id: 1, item: { no: "A" }, unitPrice: 10, quantity: 1, itemUnit: { name: "PCS" } };
   test("shipment.name, shipDate (dd/MM/yyyy), branch.name dibaca", () => {
     const { header } = parseSalesQuotationDetail({ detailItem: [line], shipment: { name: "JNE" }, shipDate: "20/10/2026", branch: { name: "JAKARTA" } }, "SQ-1");
     expect(header).toMatchObject({ shipmentName: "JNE", shipDate: "20/10/2026", branchName: "JAKARTA" });
@@ -202,6 +202,7 @@ describe("summarizeSourceShape", () => {
 // § Sisa yang boleh ditagih dari Delivery Order — memakai baris NYATA dari respons Accurate production 2026-10-20 (DO001: 10 pcs, retur 3, belum ditagih).
 describe("parseSalesQuotationDetail — DO memakai kelompok available* (sisa menurut Accurate)", () => {
   const realLine = {
+    id: 77,
     item: { no: "AG-IP5" },
     detailName: "Anti Gores Iphone 5",
     unitPrice: 50000,
@@ -246,10 +247,29 @@ describe("parseSalesQuotationDetail — DO memakai kelompok available* (sisa men
     expect(parseSalesQuotationDetail({ detailItem: [plain] }, "DO001", "Pengiriman").lines[0]).toMatchObject({ quantity: 10, unitPrice: 50000, unitName: "PCS" });
   });
 
-  test("SO/SQ TIDAK memakai available* (bentuk belum terbukti): kuantitas asli tetap dipakai, tidak ada baris yang dilewati", () => {
+  test("Fase 233: SO/SQ JUGA memakai sisa (available*) dan melewati baris habis, plus membawa ID baris", () => {
     for (const label of ["Pesanan", "Penawaran"] as const) {
-      const lines = parseSalesQuotationDetail({ detailItem: [realLine, { ...realLine, availableQuantity: 0 }] }, "X-1", label).lines;
-      expect(lines.map((l) => l.quantity)).toEqual([10, 10]);
+      const lines = parseSalesQuotationDetail({ detailItem: [{ ...realLine, id: 50, availableQuantity: 0 }, { ...realLine, id: 51 }] }, "X-1", label).lines;
+      expect(lines.map((l) => [l.quantity, l.sourceDetailId])).toEqual([[7, 51]]);
     }
+  });
+
+  test("Fase 233: semua baris habis → gagal jelas; ID baris tak terbaca → gagal jelas", () => {
+    expect(() => parseSalesQuotationDetail({ detailItem: [{ ...realLine, availableQuantity: 0 }] }, "SQ-1", "Penawaran")).toThrow(/tidak punya sisa yang bisa diproses/);
+    expect(() => parseSalesQuotationDetail({ detailItem: [{ ...realLine, id: undefined }] }, "SO-1", "Pesanan")).toThrow(/ID baris pesanan "SO-1"/);
+  });
+});
+
+describe("parseSourceCandidates — baris manual (Fase 233)", () => {
+  test("hanya baris ber-sisa; yang tak terbaca dilewati, TIDAK menggagalkan", () => {
+    const raw = { detailItem: [
+      { id: 1, item: { no: "A" }, quantity: 3, availableQuantity: 0 },
+      { id: 2, item: { no: "A" }, quantity: 7, availableQuantity: 7 },
+      { id: 3, item: { no: "B" }, quantity: 4 },
+      { item: { no: "C" }, quantity: 1 },
+      { id: 5, quantity: 1 },
+    ] };
+    expect(parseSourceCandidates(raw as never)).toEqual([{ id: 2, itemNo: "A", available: 7 }, { id: 3, itemNo: "B", available: 4 }]);
+    expect(parseSourceCandidates(undefined)).toEqual([]);
   });
 });

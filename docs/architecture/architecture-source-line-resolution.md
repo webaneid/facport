@@ -1,6 +1,6 @@
 # Arsitektur — Penautan Baris Dokumen Sumber Otomatis ("pengganti VLOOKUP")
 
-**Status:** RENCANA (Fase 196, 2026-10-16) — belum dieksekusi. Dasar: Fase 157/158/171 (Delivery Order ← Sales Order, SUDAH berjalan).
+**Status:** SEBAGIAN SELESAI (diperbarui 2026-12-12). Relasi 1–4 dan 6–7 (nomor tabel § 3) berjalan dengan ID baris: DO←SO (Fase 158/171), PI←RI dan PI←PO (226), RI←PO (225), SI←DO/SO/SQ dan SO←SQ (233). BELUM: PI←PR dan PO←PR (menunggu permintaan client). Mekanisme baku di § 6.
 
 ## 1. Masalah yang diselesaikan
 Di Accurate, dokumen turunan (mis. Delivery Order) menautkan **tiap barisnya ke satu baris tertentu** di dokumen sumber (mis. Sales Order). Penanda baris adalah **ID baris internal** (`detailItem[].id` di respons `*/detail.do`), BUKAN nomor dokumen atau Item No. Kalau dokumen sumber memuat Item No yang sama di beberapa baris (dipesan per minggu/termin/batch), nomor dokumen + Item No ambigu → baris bisa tertaut ke baris yang salah **tanpa error** (sisa kuantitas dan status "terpenuhi" di dokumen sumber jadi salah).
@@ -40,3 +40,11 @@ Spesifikasi resmi Accurate (`docs/referencehtml/accurate-openapi.json`, diperiks
 - Kolom pembeda tiap relasi belum diketahui (Week/Item Notes hanya terbukti untuk SO→DO) → butuh contoh data asli client.
 - Biaya panggilan tambahan per dokumen sumber (dibatasi cache + limiter per koneksi).
 - Scope baca baru → pelanggan harus memberi izin ulang.
+
+## 6. Mekanisme baku (terbukti uji nyata Accurate dev, 2026-12-12)
+Temuan (dokumen `UJI196-*`/`UJI233*`, 2 baris Item No sama): (1) tanpa ID baris Accurate menautkan ke baris PERTAMA tanpa error — bahkan ke baris yang sudah habis;
+(2) `salesOrderDetailId`, `deliveryOrderDetailId`, `salesQuotationDetailId` diterima dan tepat; (3) detail SO/SQ/DO membawa `availableQuantity`/`availableUnitPrice`/
+`availableItemUnitName`/`availableItemCashDiscount` dan `id` baris. Aturan (Fase 233, `parseSalesQuotationDetail` di `accurate-sales-quotation.ts`):
+- **Perluasan** (kolom item kosong): semua jenis sumber memakai SISA, melewati baris habis, dan membawa `sourceDetailId`; tiap baris hasil dikirim dengan `*DetailId` (SI: `source-expansion.ts`, SO←SQ: `sales-order.mapping.ts`, pembelian: `source-doc-lines.ts`).
+- **Baris manual** (kolom item terisi) + nomor sumber (`source-manual-rows.ts`, kandidat dari `accurate-source-candidates.ts`, parser toleran `parseSourceCandidates`): tepat 1 baris bersisa ber-Item No itu → ID dikirim; >1 → GAGAL jelas (pilihan user: tidak menebak, minta kolom item dikosongkan); 0 → tidak diubah. Hanya untuk modul penjualan; baris manual pembelian dengan Item No kembar tetap perilaku lama (Known Limitation Fase 225/226).
+- Tarik penuh ulang setelah sebagian ditagih: Accurate menolak "terproses dua kali" — kini tidak terjadi lagi karena hanya sisa yang ditarik.
