@@ -1,3 +1,12 @@
+## 2.57.0 (2026-12-11)
+
+* chore: rilis Fase 233-236 (ID baris sumber penjualan, DO←SO via Notes, pemulih Batal Import macet, R ([4e7ea4f](https://github.com/webaneid/facport/commit/4e7ea4f))
+* fix(api): Delivery Order ← Sales Order — label pembeda cadangan di Notes baris SO bila Atribut Tamba ([430b961](https://github.com/webaneid/facport/commit/430b961))
+* fix(api): pulihkan batch Batal Import yang macet di status cancelling — handler kembalikan status, p ([a217894](https://github.com/webaneid/facport/commit/a217894))
+* fix(api): Retry menolak batch sibuk di semua 26 modul — klaim status atomik, 409 BATCH_BUSY, tes pag ([129b229](https://github.com/webaneid/facport/commit/129b229))
+* feat(api): ID baris dokumen sumber untuk Sales Invoice ← SO/DO/SQ dan Sales Order ← SQ — pakai sisa, ([904a2bd](https://github.com/webaneid/facport/commit/904a2bd))
+* docs: status Fase 196 (sebagian selesai lewat 225/226) dan Fase 208 (live v2.45.0), Status Terkini v ([e77fdfc](https://github.com/webaneid/facport/commit/e77fdfc))
+
 ## <small>2.56.2 (2026-12-08)</small>
 
 * Merge develop: template Konverter Jurnal Umum (Deskripsi_Jurnal/Memo) ([b22f236](https://github.com/webaneid/facport/commit/b22f236))
