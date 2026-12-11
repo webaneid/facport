@@ -21,3 +21,15 @@
 
 ## Pertanyaan ke client (belum dijawab)
 Tautan/tangkapan layar "API slip gaji"; contoh Excel input gaji; hasil akhir di Accurate (slip per karyawan vs jurnal per periode); selama ini gaji dicatat sebagai apa.
+
+## Penjelasan konteks (jangan salah paham)
+"Slip gaji" BUKAN pengiriman/transfer uang gaji. Ini menu **Buku Besar > Pencatatan Gaji** di Accurate Online: per karyawan diisi gaji pokok, tunjangan, potongan, PPh 21 → Accurate membuat slip gaji + jurnal gaji; pembayaran terpisah via Kas & Bank > Pembayaran. Ide client: impor data gaji banyak karyawan dari Excel ke Pencatatan Gaji sekali klik (seperti modul Facport lain). Terhalang: API Pencatatan Gaji belum ditemukan.
+Saran awal "template Excel gaji di atas Jurnal Umum" DIKOREKSI user: hasilnya hanya jurnal (bukan slip, tidak muncul di Pencatatan Gaji) dan template-nya pun harus kita rancang sendiri = fitur baru. Itu cadangan lemah, BUKAN solusi utama.
+
+## Riwayat tindakan
+- 2026-12-12: riset portal developer (login Chrome user), spesifikasi lokal, dan ringkasan sumber publik (help.accurate.id, accurate.id) → tidak ada API.
+- Alamat `aol-integration@cpssoft.com` berasal dari ringkasan riset yang ditempel user (BELUM diverifikasi); jalur utama sebaiknya Customer Support Accurate.
+- **Pesan WhatsApp sudah DIKIRIM user ke client (2026-12-12)**, isi: (1) kondisi di Accurate, (2) hasil riset (API hanya data master karyawan, API Pencatatan Gaji belum ada), (3) tindakan client: kirim tautan/tangkapan layar "API input gaji" yang mereka maksud; kirim contoh Excel gaji; kirim permintaan resmi ke tim integrasi/Customer Support Accurate menanyakan apakah endpoint Pencatatan Gaji ada/rencana rilis (contoh teks permintaan disertakan). Tidak ada janji ke client; hanya "siap membuat fitur impor bila API terbit".
+
+## Menunggu / langkah berikutnya
+Menunggu balasan client: (a) sumber klaim "API sudah ada", (b) contoh Excel, (c) jawaban Accurate. Jika endpoint ada → buat fase baru (SOP: arsitektur dulu, cek scope OAuth baru; scope baru boleh, pelanggan re-otorisasi). Jika belum ada → tunda; JANGAN bangun apa pun tanpa permintaan. Saat user kembali: tanyakan dulu apakah client sudah membalas.
