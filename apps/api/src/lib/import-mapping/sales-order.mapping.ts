@@ -9,7 +9,8 @@
 // BEDA dari Sales Quotation yang cuma wrap 1 nilai jadi array 1-elemen).
 // Field mapping SUDAH diverifikasi 100% ke portal developer Accurate
 // live (2026-09-21, § architecture doc) — TIDAK ada gap dokumentasi API.
-import type { SalesQuotationDetail, SalesQuotationLine } from "../accurate-sales-quotation";
+import type { SalesQuotationDetail, SalesQuotationLine, SourceCandidate } from "../accurate-sales-quotation";
+import { resolveManualRowSourceIds } from "./source-manual-rows";
 import { normalizeAccurateNo } from "../accurate-no";
 import { splitIdList } from "./split-id-list";
 import { applySourceHeaderExtras, applySourceLineExtras } from "./source-extras";
@@ -345,15 +346,27 @@ export async function expandQuotationRowsInPayload(
   rawRows: Record<string, unknown>[],
   columnMapping: Record<string, string>,
   fetchQuotation: (quotationNumber: string) => Promise<SalesQuotationDetail>,
+  // § Fase 233 — opsional: baris-bersisa penawaran untuk mengenali Item No kembar pada baris manual (tanpa ini baris manual tidak diperiksa).
+  fetchCandidates?: (quotationNumber: string) => Promise<SourceCandidate[]>,
 ): Promise<void> {
   const detailItem = payload.detailItem as Record<string, unknown>[] | undefined;
   if (!detailItem) return;
   const cache = new Map<string, SalesQuotationDetail>();
+  const candidateCache = new Map<string, SourceCandidate[]>();
   const expanded: Record<string, unknown>[] = [];
   const expandedQuotations: { number: string; detail: SalesQuotationDetail }[] = [];
   for (let i = 0; i < detailItem.length; i++) {
     const entry = detailItem[i]!;
     if (!isQuotationExpansionRow(rawRows[i] ?? {}, columnMapping)) {
+      const manualNumber = typeof entry.salesQuotationNumber === "string" ? entry.salesQuotationNumber.trim() : "";
+      if (fetchCandidates && manualNumber !== "") {
+        await resolveManualRowSourceIds(
+          entry,
+          { kindKey: "salesQuotation", number: manualNumber, label: "Sales Quotation", idField: "salesQuotationDetailId" },
+          (_kind, number) => fetchCandidates(number),
+          candidateCache,
+        );
+      }
       expanded.push(entry);
       continue;
     }
@@ -366,7 +379,11 @@ export async function expandQuotationRowsInPayload(
     }
     const entries = expandQuotationEntry(entry, detail.lines);
     // § Fase 198 (lanjutan) — Kategori Keuangan & PPnBM baris sumber (hanya yang kosong di Excel); custom karakter/angka tidak dipetakan modul ini.
-    entries.forEach((e, k) => applySourceLineExtras(e, detail!.lines[k]!, { includeCustomFields: false }));
+    entries.forEach((e, k) => {
+      const lineId = detail!.lines[k]!.sourceDetailId;
+      if (lineId !== undefined) e.salesQuotationDetailId = lineId; // Fase 233: tautan ke baris penawaran yang TEPAT
+      applySourceLineExtras(e, detail!.lines[k]!, { includeCustomFields: false });
+    });
     expanded.push(...entries);
   }
   payload.detailItem = expanded;

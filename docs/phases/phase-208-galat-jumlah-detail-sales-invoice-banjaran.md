@@ -1,6 +1,6 @@
 # Fase 208 — Galat "Accurate mengembalikan N baris detail, padahal M dikirim" (Sales Invoice, client Banjaran)
 
-**Status:** PENYEBAB TERBUKTI 2026-10-26 (client Tuparev) + pencegahan dikodekan (belum dirilis); pemulihan baris lama MENUNGGU keputusan (lihat "Update 2026-10-26")
+**Status:** Done sisi kode, LIVE v2.45.0 (2026-10-26); penyebab terbukti (item paket PKT → baris --NP). Belum terbukti: hasil Retry client
 **Ditemukan:** 2026-10-21 (v2.43.0 di produksi)
 **Selesai:** -
 

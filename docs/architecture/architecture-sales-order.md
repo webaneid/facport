@@ -141,6 +141,8 @@ Detail & bukti → `docs/phases/phase-231-sales-order-tutup-pesanan.md`.
 - Pola grouping multi-item: ADR-0011, `architecture-purchase-invoice.md`
 - Preseden Branch Wajib: `architecture-purchase-payment.md` § "Fase 90"
 
+> **Fase 233 (2026-12-12):** perluasan dari Sales Quotation kini mengirim `salesQuotationDetailId` per baris dan memakai SISA penawaran; baris manual ber-Item No kembar gagal jelas. Lihat `architecture-source-line-resolution.md` § 6.
+
 ## Fase 169 (2026-10-06) — Ambil baris item dari Sales Quotation
 Sales Order memuat kolom "Sales Quot No" (`detailItem.salesQuotationNumber`) yang selama ini hanya meneruskan nomor. Spec Accurate mewajibkan `itemNo`+`unitPrice` di `detailItem`, jadi isi penawaran tidak ikut tertarik otomatis — Facport yang harus menyediakannya.
 **Aturan:** baris dengan Sales Quot No terisi DAN Item No, Item Name, Item Price, Item Note, Qty, Unit Name semuanya kosong → diperluas menjadi semua baris item penawaran (dibaca via `GET sales-quotation/detail.do?number=`, scope `sales_quotation_view`); salah satu kolom itu terisi → seluruhnya dari Excel (tidak ada "isi sebagian dari penawaran" — qty order bisa lebih kecil dari penawaran). Kolom lain pada baris itu berlaku ke semua baris hasil perluasan. Barang hasil perluasan tidak melalui auto-create (sudah pasti ada di Accurate).

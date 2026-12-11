@@ -215,3 +215,6 @@ Kolom Excel "Custom Character 1-10 / Custom Number 1-10 / Custom Date 1-2" (head
 - Tanggal (4 field) dikonversi serial Excel/ISO -> `dd/MM/yyyy`; angka dikirim apa adanya (pola Receive Item).
 - Header diambil dari BARIS PERTAMA grup (pola semua field header DO); nilai header di baris berikutnya diabaikan.
 - Tidak berhubungan dengan resolver Fase 171 (itu MEMBACA `charField1` Sales Order; ini MENULIS `charField*` Delivery Order).
+
+## Fase 234 (2026-12-12) — label pembeda cadangan di Notes baris SO
+Bila baris-baris SO ber-Item No kembar TIDAK punya Atribut Tambahan 1 sama sekali, Item Notes DO dicocokkan dengan Notes baris SO (`detailNotes`). Bila ada yang punya Atribut Tambahan 1, aturan Fase 171 berlaku apa adanya. Lihat `docs/phases/phase-234-do-label-pembeda-di-notes-so.md`.
