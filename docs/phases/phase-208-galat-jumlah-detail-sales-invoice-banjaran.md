@@ -7,6 +7,9 @@
 > **Baca ini kalau kamu melanjutkan topik "Banjaran" / galat 10-vs-9 baris.**
 > Semua yang sudah diketahui, sudah dicoba, dan yang belum diketahui ada di sini.
 
+## Update 2026-12-12
+Perbaikan Fase 208 LIVE sejak v2.45.0 (2026-10-26); tidak ada catatan hasil Retry client (Tuparev/Banjaran) di repo — itu satu-satunya yang belum terverifikasi. Produksi kini v2.57.0. Butir "Belum dikerjakan" di bawah tetap berlaku (Purchase Invoice belum diperiksa untuk item paket; jalur append `slice(-N)`).
+
 ## Update 2026-10-26 — PENYEBAB TERBUKTI (client Tuparev, file `baris-gagal-Tuparev 30 (1).xlsx` + tangkapan layar Accurate)
 Pesan galat yang SAMA muncul pada 3 faktur Tuparev (`Tiktok/Tuparev/3010-001/-002/-003`), dan faktur-fakturnya **tersimpan di Accurate**. Selisih jumlah baris
 = jumlah item berkode **`PKT…`** (paket/grup) pada tiap faktur — bukan kebetulan:

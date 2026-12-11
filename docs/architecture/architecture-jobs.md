@@ -236,3 +236,7 @@ sudah memanggil keduanya untuk queue yang masuk `LONG_RUNNING_QUEUES`.
 ## Referensi
 - Notifikasi email/WA → `docs/architecture/architecture-notifications.md`
 - Observability (Sentry/Pino) → `docs/architecture/architecture-observability.md`
+
+## Job terjadwal `recover-stuck-cancelling` (Fase 235, 2026-12-12)
+Tiap 10 menit (dan sekali saat worker mulai): batch `cancelling` tanpa job `cancel-import` hidup (`created`/`retry`/`active`) dikembalikan ke status akhir; saat start, job `cancel-import` `active` milik worker lama digagalkan lebih dulu. Implementasi `lib/cancel-recovery.ts`. Pola sama dengan pemulih job impor hantu (Fase 204, `lib/orphaned-imports.ts`).
+
