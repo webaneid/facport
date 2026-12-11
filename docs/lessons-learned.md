@@ -6570,3 +6570,8 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Mengapa lolos:** Fase 198 hanya menguji tarikan penuh pertama (Accurate mencocokkan berurutan, hasilnya benar) dan asumsi "bentuk SO/SQ belum terbukti" tidak pernah diuji ulang setelah ada database Accurate.
 - **Aturan:** setiap relasi dokumen-sumber diuji dengan sumber ber-Item No kembar dalam 3 keadaan: penuh, sebagian sudah diproses, dan baris manual. Detail → `architecture-source-line-resolution.md` § 6.
 
+## 2026-12-12 — Status perantara (`cancelling`) butuh pemulih, bukan hanya jalur sukses (Fase 235)
+- **Gejala:** batch macet `cancelling` 5 hari, tombol "Perbarui Izin" mati (status perantara dihitung sebagai "sedang berjalan" per koneksi).
+- **Akar:** status perantara diset di route, dikerjakan job terpisah; tiap `return` dini, kegagalan kirim job, worker mati, atau galat tak terduga meninggalkannya tanpa pemulih. Perbaikan parsial 2026-09 (Sentry) hanya membuatnya terlihat.
+- **Aturan:** setiap status perantara wajib punya (a) pengembalian eksplisit di jalur gagal yang dikenal dan (b) pemulih berkala yang memeriksa "status perantara tanpa job hidup". Pemulihan hanya mengembalikan status dan tidak menghapus apa pun di sistem luar, supaya selalu aman dijalankan.
+

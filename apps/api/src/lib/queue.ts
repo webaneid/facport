@@ -28,6 +28,7 @@ export const JOBS = {
   PROCESS_AUTOPRODUKSI_ENTRY: "process-autoproduksi-entry",
   // § Fase 186 — Import Formula (Excel) AutoProduksi diproses job (data lokal, tanpa Accurate). retryLimit 0: tidak boleh diulang otomatis oleh pg-boss.
   IMPORT_AUTOPRODUKSI_FORMULA: "import-autoproduksi-formula",
+  RECOVER_STUCK_CANCELLING: "recover-stuck-cancelling", // § Fase 235 — pulihkan batch Batal Import yang macet di status `cancelling`
   EXPIRE_UNPAID_ORDERS: "expire-unpaid-orders", // § Fase 178 — order belum dibayar lewat jatuh tempo → expired
 } as const;
 

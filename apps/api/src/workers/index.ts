@@ -207,6 +207,7 @@ import { annotatePaymentFailure } from "../lib/payment-error-context";
 import { forEachGroupConcurrent, configuredGroupParallelism } from "../lib/group-concurrency";
 import { decideGroupParallelism } from "../lib/import-parallelism";
 import { recoverOrphanedImportJobs } from "../lib/orphaned-imports";
+import { recoverStuckCancellingBatches, revertStuckCancellation } from "../lib/cancel-recovery";
 import { expandSourceRowsInPayload, isSourceExpansionRow, mapDetailIdsToRows, selectSavedDetailForMapping, annotateSourceExpansionFailure } from "../lib/import-mapping/source-expansion";
 import {
   buildSalesQuotationPayload,
@@ -2448,6 +2449,19 @@ async function main() {
     logger.error({ err }, "Pemulihan job impor hantu gagal — worker tetap lanjut");
   }
 
+  // § Fase 235 — batch Batal Import yang macet `cancelling` (job cancel hantu milik worker lama, atau tak punya job sama sekali) dipulihkan ke status akhir; juga tiap 10 menit.
+  try {
+    const stuck = await recoverStuckCancellingBatches(true);
+    if (stuck.ghostJobs + stuck.reverted + stuck.errors > 0) logger.warn({ ...stuck }, "Pemulihan Batal Import macet selesai");
+  } catch (err) {
+    logger.error({ err }, "Pemulihan Batal Import macet gagal — worker tetap lanjut");
+  }
+  await boss.schedule(JOBS.RECOVER_STUCK_CANCELLING, "*/10 * * * *");
+  await boss.work(JOBS.RECOVER_STUCK_CANCELLING, async () => {
+    const stuck = await recoverStuckCancellingBatches(false);
+    if (stuck.reverted + stuck.errors > 0) logger.warn({ ...stuck }, "Pemulihan Batal Import macet selesai");
+  });
+
   await boss.work<{ to: string; subject: string; html: string; sensitive?: boolean }>(
     JOBS.SEND_EMAIL,
     async ([job]) => {
@@ -3887,7 +3901,8 @@ async function main() {
       // kondisi stuck ini ketahuan ops, bukan cuma nongkrong di log.
       logger.error({ batchId }, "Cancel import gagal: koneksi Accurate belum ada/belum pilih Data Usaha");
       Sentry.captureMessage("Cancel import macet: koneksi Accurate tidak ditemukan saat job jalan", { extra: { batchId } });
-      return; // status batch TETAP "cancelling" — bukan ditandai gagal permanen, user bisa coba lagi
+      await revertStuckCancellation(batchId); // Fase 235: dulu status TETAP "cancelling" selamanya (mematikan tombol Perbarui Izin); kini kembali ke status akhir, user bisa coba lagi
+      return;
     }
 
     // § Fase 227 — jangan pernah menghapus di database Accurate yang berbeda dari tempat dokumen dibuat (id bisa merujuk dokumen lain). Route sudah menolak; ini lapis kedua.
@@ -3906,6 +3921,7 @@ async function main() {
       logger.error({ err, batchId }, "Cancel import gagal: tidak bisa buka sesi Data Usaha Accurate");
       Sentry.captureException(err);
       if (isAccurateAuthFailure(err)) await markConnectionExpired(connection); // § Fase 91; hanya 401 (Fase 143, lihat import di atas)
+      await revertStuckCancellation(batchId); // Fase 235 (lihat di atas)
       return;
     }
 
