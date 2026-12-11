@@ -92,6 +92,7 @@ type RawSalesOrderDetail = {
     // § Fase 171 — Atribut Tambahan 1 / Custom Character 1 baris SO (label "Week N" milik client, 2026-10-06). Field TULIS-nya `charField1`
     // (dipetakan di modul lain); nama field BACA diasumsikan sama (string datar, bukan objek relasi) — ⚠️ belum diverifikasi respons asli.
     charField1?: string | null;
+    detailNotes?: string | null;
   }[];
 };
 
@@ -101,6 +102,8 @@ export type SalesOrderDetailItem = {
   quantity: number;
   dataClassification5Name: string | null;
   charField1: string | null;
+  // § Fase 234 — Notes baris SO (`detailNotes`); label pembeda cadangan bila tak ada baris yang punya Atribut Tambahan 1.
+  detailNotes: string | null;
 };
 
 export async function getSalesOrderDetailByNumber(ctx: AccurateSessionContext, number: string): Promise<SalesOrderDetailItem[]> {
@@ -118,6 +121,7 @@ export async function getSalesOrderDetailByNumber(ctx: AccurateSessionContext, n
       quantity: Number(it.quantity ?? 0),
       dataClassification5Name: it.dataClassification5?.name ?? null,
       charField1: typeof it.charField1 === "string" && it.charField1.trim() !== "" ? it.charField1 : null,
+      detailNotes: typeof it.detailNotes === "string" && it.detailNotes.trim() !== "" ? it.detailNotes : null,
     }));
   });
 }

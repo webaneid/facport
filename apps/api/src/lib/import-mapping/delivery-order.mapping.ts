@@ -363,7 +363,7 @@ export function extractDataClassificationValues(rawRow: Record<string, unknown>,
 // keputusan/matching-nya yang ditest unit di sini). Dipanggil dari
 // `resolveSalesOrderDetailIds` (workers/index.ts) SETELAH fetch detail
 // Sales Order dari Accurate.
-export type SalesOrderDetailCandidate = { id: number; itemNo: string; dataClassification5Name: string | null; charField1?: string | null };
+export type SalesOrderDetailCandidate = { id: number; itemNo: string; dataClassification5Name: string | null; charField1?: string | null; detailNotes?: string | null };
 
 // Pembanding tidak peka huruf besar/kecil dan spasi berlebih.
 const norm = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
@@ -392,14 +392,19 @@ export function resolveSalesOrderDetailId(
 
   // Label pembeda yang ADA di baris-baris SO itu (Atribut Tambahan 1 / CLS5) — ditampilkan di pesan supaya user tinggal menyalin yang benar.
   const distinct = (values: (string | null | undefined)[]) => [...new Set(values.filter((v): v is string => !!v && v.trim() !== "").map((v) => v.trim()))];
-  const labels = distinct(byItemNo.map((d) => d.charField1));
+  // § Fase 234 — label cadangan: Notes baris SO, dipakai HANYA bila tak satu pun baris kandidat punya Atribut Tambahan 1 (kasus client Eka 2026-11-20: label A/B/C
+  // ditulis di Notes baris SO). Client yang memakai Atribut Tambahan 1 tidak berubah perilakunya; yang bercampur tetap memakai Atribut Tambahan 1 saja.
+  const charLabels = distinct(byItemNo.map((d) => d.charField1));
+  const labelField: "charField1" | "detailNotes" = charLabels.length > 0 ? "charField1" : "detailNotes";
+  const labels = labelField === "charField1" ? charLabels : distinct(byItemNo.map((d) => d.detailNotes));
+  const labelSource = labelField === "charField1" ? "Atribut Tambahan 1 / Custom Character 1" : "Notes baris";
   const cls5Labels = distinct(byItemNo.map((d) => d.dataClassification5Name));
   const labelList = labels.length > 0 ? labels.join(", ") : null;
 
   if (!weekGiven && !notesGiven) {
     // Pesan untuk user Excel: yang diisi adalah kolom "Item Notes" di file Delivery Order ini (bukan field "Atribut Tambahan 1" yang ada di Accurate).
     const choice = labelList
-      ? `Isi kolom "Item Notes" pada baris ini dengan label pembeda baris Sales Order-nya (sama persis dengan Atribut Tambahan 1 / Custom Character 1 di Sales Order). Pilihan yang ada: ${labelList}.`
+      ? `Isi kolom "Item Notes" pada baris ini dengan label pembeda baris Sales Order-nya (sama persis dengan ${labelSource} di Sales Order). Pilihan yang ada: ${labelList}.`
       : cls5Labels.length > 0
         ? `Isi kolom CLS5 pada baris ini dengan salah satu: ${cls5Labels.join(", ")}.`
         : `Baris-baris Sales Order itu tidak punya label pembeda yang terbaca — isi kolom "Sales Order Detail ID" secara manual.`;
@@ -414,14 +419,14 @@ export function resolveSalesOrderDetailId(
     used.push(`CLS5 "${week!.trim()}"`);
   }
   if (notesGiven && pool.length !== 1) {
-    pool = pool.filter((d) => d.charField1 != null && norm(d.charField1) === norm(notes!));
+    pool = pool.filter((d) => d[labelField] != null && norm(d[labelField]!) === norm(notes!));
     used.push(`Item Notes "${notes!.trim()}"`);
   }
   if (pool.length !== 1) {
     const given = used.join(" & ") || "isian yang diberikan";
     if (pool.length === 0) {
       throw new Error(
-        `Barang "${itemNo}" dengan ${given} tidak ditemukan di Sales Order "${soNumber}". ${labelList ? `Pilihan "Item Notes" yang ada: ${labelList} (huruf besar-kecil tidak masalah, tulisan harus sama).` : "Baris-baris Sales Order itu tidak punya label pembeda yang terbaca — isi kolom \"Sales Order Detail ID\" secara manual."}`,
+        `Barang "${itemNo}" dengan ${given} tidak ditemukan di Sales Order "${soNumber}". ${labelList ? `Pilihan "Item Notes" yang ada (dari ${labelSource} Sales Order): ${labelList} (huruf besar-kecil tidak masalah, tulisan harus sama).` : "Baris-baris Sales Order itu tidak punya label pembeda yang terbaca — isi kolom \"Sales Order Detail ID\" secara manual."}`,
       );
     }
     throw new Error(

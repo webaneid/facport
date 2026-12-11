@@ -450,3 +450,41 @@ describe("Fase 212 — Atribut Tambahan level header + item", () => {
     expect(detail.charField1).toBe("ITM-KAR-1");
   });
 });
+
+// § Fase 234 — label di Notes baris SO (kasus client Eka 2026-11-20; direproduksi di Accurate dev `UJI234-SO-1`). Cadangan HANYA bila tak ada baris kandidat
+// ber-Atribut Tambahan 1, supaya client yang sudah memakai Atribut Tambahan 1 tidak berubah perilakunya.
+describe("Fase 234 — label pembeda di Notes baris SO (cadangan Atribut Tambahan 1)", () => {
+  const byNotes = [
+    { id: 206, itemNo: "LUREN.SH.034", dataClassification5Name: null, charField1: null, detailNotes: "A" },
+    { id: 207, itemNo: "LUREN.SH.034", dataClassification5Name: null, charField1: null, detailNotes: "B" },
+    { id: 208, itemNo: "LUREN.SH.034", dataClassification5Name: null, charField1: null, detailNotes: "C" },
+  ];
+
+  test("Atribut Tambahan 1 kosong di semua baris → Item Notes DO dicocokkan dengan Notes baris SO (tak peka huruf besar/kecil)", () => {
+    expect(resolveSalesOrderDetailId(byNotes, "LUREN.SH.034", "SO-1", undefined, "A")).toBe(206);
+    expect(resolveSalesOrderDetailId(byNotes, "LUREN.SH.034", "SO-1", undefined, " b ")).toBe(207);
+  });
+
+  test("label tak ada di Notes → gagal, pesan menyebut pilihan dari Notes; tanpa Item Notes → pesan menyebut pilihan Notes", () => {
+    expect(() => resolveSalesOrderDetailId(byNotes, "LUREN.SH.034", "SO-1", undefined, "Z")).toThrow(/Pilihan "Item Notes" yang ada \(dari Notes baris Sales Order\): A, B, C/);
+    expect(() => resolveSalesOrderDetailId(byNotes, "LUREN.SH.034", "SO-1", undefined, undefined)).toThrow(/sama persis dengan Notes baris di Sales Order.*A, B, C/);
+  });
+
+  test("Notes kembar di >1 baris → tetap ambigu, gagal (tidak menebak)", () => {
+    const dup = [byNotes[0]!, { ...byNotes[1]!, detailNotes: "A" }];
+    expect(() => resolveSalesOrderDetailId(dup, "LUREN.SH.034", "SO-1", undefined, "A")).toThrow(/masih ambigu \(2 baris cocok\)/);
+  });
+
+  test("ADA baris ber-Atribut Tambahan 1 → Notes TIDAK dipakai (perilaku Fase 171 tidak berubah)", () => {
+    const mixed = [
+      { id: 1, itemNo: "X", dataClassification5Name: null, charField1: "Week 1", detailNotes: "A" },
+      { id: 2, itemNo: "X", dataClassification5Name: null, charField1: null, detailNotes: "B" },
+    ];
+    expect(resolveSalesOrderDetailId(mixed, "X", "SO-1", undefined, "Week 1")).toBe(1);
+    expect(() => resolveSalesOrderDetailId(mixed, "X", "SO-1", undefined, "B")).toThrow(/tidak ditemukan.*Pilihan "Item Notes" yang ada \(dari Atribut Tambahan 1/);
+  });
+
+  test("Item No unik di SO → tetap langsung, tanpa melihat label", () => {
+    expect(resolveSalesOrderDetailId([byNotes[0]!], "LUREN.SH.034", "SO-1", undefined, undefined)).toBe(206);
+  });
+});
