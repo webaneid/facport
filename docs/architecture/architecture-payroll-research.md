@@ -50,4 +50,5 @@ User menerima dari client dokumen `docs/referencehtml/accurate-employee-payment-
 ## Langkah berikutnya (usulan, menunggu persetujuan user)
 1. Tambah scope `employee_payment_view/save`, `employee_view` ke registri scope di dev, re-otorisasi akun dev, lalu uji nyata: list/detail slip yang ada, cari endpoint komponen gaji (nama sebenarnya), uji save 1 slip di dev, uji urutan bulan & idempotensi.
 2. Setelah terbukti → Fase baru sesuai SOP (arsitektur, kolom Excel dari contoh client, keputusan Batal Import/Retry tanpa delete).
-3. Minta contoh Excel gaji client (sudah diminta di WhatsApp).
+3. **KOREKSI user (2026-12-12): client TIDAK punya Excel** — mereka MINTA kita membangun fitur ini; template Excel gaji dirancang oleh kita dari nol setelah endpoint terbukti. Jangan minta contoh Excel ke client; cukup tanya daftar komponen gaji & apakah PPh21 dihitung Accurate.
+4. Teknis scope: scope turunan dari `lib/accurate-endpoint-registry.ts` + `accurate-scope-snapshot.json` (dibuat dari spec publik yang TIDAK memuat employee-payment) → scope `employee_payment_view/save` (dan `employee_view`) harus lewat `extraScopes` dengan alasan tertulis (lihat `architecture-accurate-scope-engine.md`), atau snapshot diisi tangan. 403 runtime = sumber kebenaran.
