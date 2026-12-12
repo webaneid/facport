@@ -284,7 +284,7 @@
 | 234  | Delivery Order ← Sales Order: label pembeda cadangan di Notes baris SO bila Atribut Tambahan 1 kosong (kasus client Eka 2026-11-20, direproduksi di Accurate dev) | Done, LIVE v2.57.0 (2026-12-12); terbukti ke Accurate dev | `docs/architecture/architecture-delivery-order.md` | `docs/phases/phase-234-do-label-pembeda-di-notes-so.md` |
 | 235  | Pemulihan batch Batal Import yang macet di `cancelling` (4 jalur penyebab; pemulih saat worker mulai + tiap 10 menit; handler mengembalikan status) — butir terbuka sejak 2026-11-26 | Done, LIVE v2.57.0 (2026-12-12); terbukti di DB dev | - | `docs/phases/phase-235-pemulihan-batch-cancelling-macet.md` |
 | 236  | Retry menolak batch yang sedang diproses/dibatalkan di SEMUA 26 modul (BATCH_BUSY, klaim status atomik) — 23 modul tak punya guard sama sekali (butir terbuka sejak audit 2026-09-27/12-01) | Done, LIVE v2.57.0 (2026-12-12); terbukti di DB dev | - | `docs/phases/phase-236-batch-busy-retry-semua-modul.md` |
-| —    | Riset API slip gaji / Pencatatan Gaji Accurate (belum ada API; menunggu client) | Riset (pesan ke client terkirim 12 Des; menunggu balasan) | `docs/architecture/architecture-payroll-research.md` | — |
+| —    | Riset API slip gaji / Pencatatan Gaji Accurate (belum ada API; menunggu client) | Riset: endpoint employee-payment TERBUKTI ADA (403 scope); menunggu keputusan uji dev | `docs/architecture/architecture-payroll-research.md` | — |
 
 **Status legend:** `Not Started` → `Planned` → `In Progress` → `Done`
 

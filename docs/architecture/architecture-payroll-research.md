@@ -1,6 +1,6 @@
 # Riset: Slip Gaji / Pencatatan Gaji Accurate — apakah ada API?
 
-**Status:** RISET (2026-12-12). Belum ada fase/kode. Menunggu jawaban client.
+**Status:** RISET (diperbarui 2026-12-12 malam). **KOREKSI: endpoint `employee-payment` ADA** (tidak tercantum di portal/openapi, tapi terbukti di server). Belum ada fase/kode; menunggu keputusan user & jawaban client.
 **Pemicu:** client FAC (grup WhatsApp) bilang "API untuk input gaji sudah ada di Accurate, bisa ditambah fitur import di Facport?"
 
 ## Kesimpulan
@@ -33,3 +33,21 @@ Saran awal "template Excel gaji di atas Jurnal Umum" DIKOREKSI user: hasilnya ha
 
 ## Menunggu / langkah berikutnya
 Menunggu balasan client: (a) sumber klaim "API sudah ada", (b) contoh Excel, (c) jawaban Accurate. Jika endpoint ada → buat fase baru (SOP: arsitektur dulu, cek scope OAuth baru; scope baru boleh, pelanggan re-otorisasi). Jika belum ada → tunda; JANGAN bangun apa pun tanpa permintaan. Saat user kembali: tanyakan dulu apakah client sudah membalas.
+
+
+## UPDATE 2026-12-12 (malam) — endpoint ADA, kesimpulan di atas DIKOREKSI
+User menerima dari client dokumen `docs/referencehtml/accurate-employee-payment-api-dari-client.md` (hasil uji langsung pihak client/migrasi; BELUM terverifikasi penuh; sumbernya sendiri minta dicocokkan ke dokumentasi resmi) + keterangan tambahan: gaji dicatat lewat API **employee-payment** ("Pembayaran Gaji", = slip gaji), komponen lewat **employee-fee**.
+
+**Bukti uji sendiri (Accurate dev 3158222, token Facport sekarang, hanya GET, tanpa tulis):**
+- `employee-payment/list.do` → HTTP 403 `insufficient_scope`, butuh scope **`employee_payment_view`** → endpoint ADA di server (404 kalau tidak ada); hanya belum ada di dokumentasi portal & openapi kita.
+- `employee/list.do` → 403, butuh scope `employee_view` (ada di portal; belum diminta Facport).
+- `employee-fee/list.do` → 404 "URL API tidak tepat" → nama/path ini BELUM terbukti; komponen gaji mungkin bernama lain atau tidak terekspos. Harus ditemukan sebelum merancang.
+
+**Ringkasan API (klaim client, belum terbukti isinya):** `save.do` (id → ubah), `list.do`, `detail.do`; TIDAK ada delete (slip salah dihapus manual di Accurate). Header: transDate, number, description, `expensePayableNo` (wajib), `pphAccountNo`, `pensionAccountNo`, `healthInsuranceAccountNo`, `paymentTaxStatusType` (wajib), `pphNumber`. Detail: `detailEmployeePayment[].employeeId` + `detailEmployeePaymentFee[].{employeeFeeId, amount}`; PPh21/iuran dihitung server; tanpa baris komponen total 0. Pelunasan via other-payment (`employeePayableType`, `employeePaymentId`). Aturan: slip harus dibuat URUT dari bulan paling lama; edit harus kirim ulang lengkap; id beda tiap database.
+
+**Implikasi:** tidak ada hapus via API → tidak bisa "Batal Import" (pola Facport) dan Retry berisiko duplikat/salah → beda dari 26 modul lain; kemungkinan wajib uji dev dulu & aturan urutan bulan. Scope baru `employee_payment_save/view`, `employee_view` (+ komponen) → pelanggan harus re-otorisasi (boleh, lihat memori scope).
+
+## Langkah berikutnya (usulan, menunggu persetujuan user)
+1. Tambah scope `employee_payment_view/save`, `employee_view` ke registri scope di dev, re-otorisasi akun dev, lalu uji nyata: list/detail slip yang ada, cari endpoint komponen gaji (nama sebenarnya), uji save 1 slip di dev, uji urutan bulan & idempotensi.
+2. Setelah terbukti → Fase baru sesuai SOP (arsitektur, kolom Excel dari contoh client, keputusan Batal Import/Retry tanpa delete).
+3. Minta contoh Excel gaji client (sudah diminta di WhatsApp).
