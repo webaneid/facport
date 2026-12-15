@@ -1,6 +1,6 @@
 # Fase 234 — Delivery Order ← Sales Order: label pembeda di Notes baris SO (kasus Eka)
 
-**Status:** Done sisi kode (2026-12-12), belum dirilis
+**Status:** Done, LIVE v2.57.0 (2026-12-12)
 **Mulai/Selesai:** 2026-12-12
 
 ## Latar belakang

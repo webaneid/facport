@@ -1,6 +1,6 @@
 # Fase 196 — Penautan baris dokumen sumber otomatis (generalisasi "pengganti VLOOKUP")
 
-**Status:** Partial (2026-12-12) — relasi 1–4 selesai lewat Fase 158/171/225/226, SI←DO/SO/SQ dan SO←SQ lewat Fase 233 (belum dirilis); sisa PI←PR dan PO←PR (menunggu permintaan client)
+**Status:** Partial (2026-12-12) — DO←SO, RI←PO, PI←RI/PO (Fase 158/171/225/226) dan SI←DO/SO/SQ, SO←SQ (Fase 233) selesai, LIVE v2.57.0; sisa PI←PR dan PO←PR (menunggu permintaan client)
 **Mulai:** -
 **Selesai:** -
 
@@ -31,6 +31,9 @@ Mengubah cara pelanggan mengisi nomor dokumen sumber; "tarik isi dokumen sumber"
 - Akun dev `kurikulum.fac@gmail.com` (Data Usaha "Webane Indonesia", db "Retail Demo" id 2905935): token masih aktif (kedaluwarsa 2026-10-21) TAPI `open-db.do` → "Data Usaha tidak tepat" dan `db-list.do` → kosong: **akun ini sudah tidak punya database** (trial habis/dihapus). Uji nyata (A1) belum bisa dijalankan. Tidak ada uji tulis yang dilakukan.
 - Scope baca token dev: ada `sales_order_view`, `sales_quotation_view`, `sales_invoice_view`, `purchase_invoice_view`; **belum ada** `receive_item_view`, `purchase_order_view`, `delivery_order_view`, `purchase_requisition_view` (snapshot scope mengonfirmasi `GET <x>/detail.do` butuh scope itu). Artinya PI ← Receive Item (prioritas 1) butuh scope baru → pelanggan memperbarui izin Accurate setelah rilis.
 - Spesifikasi resmi (`docs/referencehtml/accurate-openapi.json`) TIDAK memuat field `*DetailId` apa pun di `save.do`; hanya tautan via nomor.
+
+## Pembaruan 2026-12-12 (baca ini dulu)
+Hambatan "tak ada database Accurate" sudah hilang (dev "Webane Indonesia" dipakai uji). Discovery nyata dikerjakan lewat Fase 225/226/233/234; mekanisme baku ada di `architecture-source-line-resolution.md` § 6. Yang tersisa dari fase induk ini hanya **Faktur Pembelian ← Purchase Requisition** dan **Purchase Order ← Purchase Requisition** (menunggu permintaan client). Bagian di bawah ini adalah rencana awal 2026-10-16 dan sebagian besar sudah tidak berlaku.
 
 ## Cara melanjutkan (sesi berikutnya)
 1. Butuh SALAH SATU/KEDUANYA: (A) database Accurate yang bisa dipakai uji (trial baru/milik FAC) dihubungkan lewat halaman Koneksi Accurate di Facport dev → baru jalankan matriks A1 (izin uji tulis di demo TETAP diminta eksplisit saat itu); (B) konfirmasi client/Accurate Support: nama field ID baris per relasi + perilaku saat Item No kembar.

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { TruncateText } from "@/components/ui/truncate-text";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api-client";
 
 // § diminta user 2026-09-05 — versi ADMIN dari halaman "Hasil Import"
@@ -40,7 +41,12 @@ type BatchDetail = {
   batch: { id: string; module: string; status: string; totalRows: number; fileName: string; columnMapping: Record<string, string> | null };
   summary: { pending: number; success: number; failed: number };
   rows: Row[];
+  pagination: { total: number; limit: number; offset: number };
 };
+
+// § Fase 238 — baris dimuat per halaman (batch 5.899 baris bikin halaman lama muncul).
+const PAGE_SIZE = 100;
+type StatusFilter = "all" | "failed" | "success" | "pending";
 
 const STATUS_BADGE: Record<string, { label: string; variant: "success" | "destructive" | "warning" | "default" }> = {
   success: { label: "Sukses", variant: "success" },
@@ -885,23 +891,52 @@ export default function AdminImportBatchDetailPage() {
   const params = useParams<{ batchId: string }>();
   const [detail, setDetail] = useState<BatchDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     async function load() {
-      const res = await api.admin["import-batches"]({ batchId: params.batchId }).get();
-      if (res.data) setDetail(res.data as unknown as BatchDetail);
-      else if (res.error) setNotFound(true);
+      setRefreshing(true);
+      setLoadError(false);
+      try {
+        const res = await api.admin["import-batches"]({ batchId: params.batchId }).get({
+          query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE, ...(statusFilter === "all" ? {} : { status: statusFilter }) },
+        });
+        if (cancelled) return;
+        if (res.data) setDetail(res.data as unknown as BatchDetail);
+        else if ((res.error as { status: number } | null)?.status === 404) setNotFound(true); // Eden tidak menurunkan 404 dari `set.status` di handler
+        else setLoadError(true);
+      } catch {
+        if (!cancelled) setLoadError(true);
+      } finally {
+        if (!cancelled) setRefreshing(false);
+      }
     }
     // § TANPA polling (beda dari versi customer) — read-only, tidak ada
     // proses berjalan yang perlu dipantau admin real-time.
     load();
-  }, [params.batchId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [params.batchId, page, statusFilter, reloadKey]);
 
   if (notFound) {
     return <p className="text-muted-foreground">Batch tidak ditemukan.</p>;
   }
 
   if (!detail) {
+    if (loadError) {
+      return (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-muted-foreground">Gagal memuat hasil import. Coba lagi.</p>
+          <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}>Coba lagi</Button>
+        </div>
+      );
+    }
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-8 w-64" />
@@ -910,7 +945,8 @@ export default function AdminImportBatchDetailPage() {
     );
   }
 
-  const { batch, summary, rows } = detail;
+  const { batch, summary, rows, pagination } = detail;
+  const pageCount = Math.max(1, Math.ceil(pagination.total / PAGE_SIZE));
 
   return (
     <div className="flex flex-col gap-6">
@@ -937,8 +973,36 @@ export default function AdminImportBatchDetailPage() {
         <CardHeader>
           <CardTitle>Detail per Baris</CardTitle>
           <CardDescription>Read-only — buat diagnosa, bukan aksi. Retry/edit baris tetap dilakukan user sendiri di app.</CardDescription>
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            {(
+              [
+                ["all", `Semua (${batch.totalRows})`],
+                ["failed", `Gagal (${summary.failed})`],
+                ["success", `Sukses (${summary.success})`],
+                ["pending", `Menunggu (${summary.pending})`],
+              ] as [StatusFilter, string][]
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={statusFilter === value ? "default" : "outline"}
+                onClick={() => {
+                  setStatusFilter(value);
+                  setPage(0);
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className={refreshing ? "opacity-60 transition-opacity" : "transition-opacity"}>
+          {loadError && (
+            <div className="mb-3 flex items-center gap-3 text-sm text-destructive">
+              Gagal memuat halaman ini.
+              <Button size="sm" variant="outline" onClick={() => setReloadKey((k) => k + 1)}>Coba lagi</Button>
+            </div>
+          )}
           {batch.module === "purchase_invoice" && <PurchaseInvoiceView batch={batch} rows={rows} />}
           {batch.module === "sales_invoice" && <SalesInvoiceView batch={batch} rows={rows} />}
           {batch.module === "vendor_payable_account" && <VendorPayableAccountView rows={rows} />}
@@ -965,6 +1029,19 @@ export default function AdminImportBatchDetailPage() {
           {batch.module === "delivery_order" && <DeliveryOrderView rows={rows} />}
           {batch.module === "autoproduksi_formula" && <AutoproduksiFormulaView rows={rows} />}
           {batch.module === "autoproduksi_production" && <AutoproduksiProductionView rows={rows} />}
+          {pagination.total === 0 && <p className="py-4 text-sm text-muted-foreground">Tidak ada baris untuk filter ini.</p>}
+          {pageCount > 1 && (
+            <div className="mt-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <span>
+                Baris {pagination.offset + 1}–{Math.min(pagination.offset + rows.length, pagination.total)} dari {pagination.total}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={page === 0 || refreshing} onClick={() => setPage((p) => p - 1)}>Sebelumnya</Button>
+                <span>Halaman {page + 1} / {pageCount}</span>
+                <Button size="sm" variant="outline" disabled={page + 1 >= pageCount || refreshing} onClick={() => setPage((p) => p + 1)}>Berikutnya</Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

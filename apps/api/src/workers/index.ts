@@ -366,6 +366,7 @@ import { describeAccurateFailure } from "../lib/accurate-group-guard";
 import { accurateWorkOptions, accurateLargeWorkOptions, withAccurateJobContext } from "../lib/accurate-job-dispatch";
 import { summarizeAccurateRequests, withAccurateRequestStats } from "../lib/accurate-request-stats";
 import { findOrCreateWoPic, resolveBranchId, saveWorkOrder } from "../lib/accurate-work-order";
+import { redactSentEmailJob } from "../lib/email-job-redaction";
 import {
   buildWorkOrderPayload,
   extractDataClassificationValues as extractDataClassificationValuesWO,
@@ -2469,6 +2470,9 @@ async function main() {
       try {
         await sendEmail(job.data);
         logger.info({ jobId: job.id }, "Email job processed");
+        // § Fase 238 — buang isi email (tautan/kredensial) dari pgboss.job setelah terkirim. Gagal membersihkan TIDAK boleh membuat job dianggap gagal (email sudah terkirim,
+        // retry = kirim ganda), cukup dicatat.
+        await redactSentEmailJob(job.id).catch((err) => logger.warn({ err: err instanceof Error ? err.message : "unknown", jobId: job.id }, "Gagal membersihkan isi job email"));
       } catch (err) {
         logger.error({ err, jobId: job.id }, "Email job failed");
         Sentry.captureException(err);

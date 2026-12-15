@@ -40,12 +40,23 @@ export async function sendEmail({
     }
     return;
   }
-  await resend.emails.send({
+  const result = await resend.emails.send({
     from: env.EMAIL_FROM ?? "noreply@localhost.test",
     to,
     subject,
     html,
   });
+  assertEmailAccepted(result);
+}
+
+// § Fase 238 — SDK Resend TIDAK melempar saat API menolak kiriman (domain belum terverifikasi, rate limit 429, alamat tak valid, dst): ia
+// MENGEMBALIKAN `{ data: null, error }`. Versi lama mengabaikan nilai balik itu → job SEND_EMAIL dianggap sukses, tidak ada retry pg-boss, tidak
+// ada Sentry — email (mis. verifikasi pendaftaran) hilang tanpa jejak. Sekarang ditolak = dilempar, worker mencatat + Sentry + pg-boss mengulang.
+// Pesan error SENGAJA tanpa alamat penerima (data pribadi tak boleh masuk Sentry).
+export function assertEmailAccepted(result: { data?: unknown; error?: { name?: string; message?: string; statusCode?: number | null } | null }): void {
+  if (!result.error) return;
+  const { name, message, statusCode } = result.error;
+  throw new Error(`Resend menolak email: ${name ?? "unknown"} (${statusCode ?? "?"}) ${message ?? ""}`.trim());
 }
 
 // § security review 2026-09-04 (Medium) — dipakai sebelum interpolasi

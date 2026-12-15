@@ -6580,3 +6580,26 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Mengapa bertahan 2,5 bulan:** guard ditulis per-route, dicatat sebagai temuan "Medium", tak ada tes yang memaksa modul baru memilikinya.
 - **Aturan:** transisi status yang memulai pekerjaan (`→ processing`) = SATU `UPDATE … WHERE status NOT IN (…) RETURNING` lewat helper bersama (`claimBatchForRetry`), plus tes pagar yang memindai semua route. Temuan audit "ada di sebagian modul" harus dijawab dengan helper + pagar, bukan menambal modul satu per satu.
 
+
+## 2026-12-15 — Endpoint detail batch admin memuat semua baris + rawData; batch 5.899 baris bikin halaman lama muncul (Fase 238)
+- **Gejala:** log aktivitas customer di `admin/import-batches/[batchId]` loading sangat lama (skeleton), console hanya `AbortError`. Batch Sales Invoice 5.899 baris, `raw_data` ±7,6 MB terkompres.
+- **Akar:** `GET /admin/import-batches/:batchId` memuat SEMUA baris + `rawData` utuh dalam satu respons, lalu halaman merender ribuan `<TableRow>`. Padahal tabel hanya memakai 4 kolom, dan `rawData` hanya satu kolom nomor dokumen (PI/SI/Sales Receipt). Halaman juga tanpa `try/catch`, jadi kegagalan tidak tampak.
+- **Perbaikan:** ringkasan dihitung `GROUP BY` di DB; baris dipaginasi (default 100, maks 200) + filter status; `rawData` dipangkas ke satu kolom nomor dokumen (nama kolom lewat parameter binding); halaman punya error state + tombol "Coba lagi".
+- **Aturan:** endpoint detail yang bisa dipakai batch ribuan baris WAJIB paginasi dan hanya mengirim kolom yang dirender. Jangan memakai `select()` penuh pada `import_batch_rows`. Halaman halaman customer `…/import/[batchId]` belum dicek untuk pola yang sama.
+
+## 2026-12-15 — Halaman Hasil Import customer polling 3 dtk SELAMANYA dengan payload penuh (Fase 238)
+- **Temuan:** 26 halaman `…/import/[batchId]` memakai `setInterval(load, 3000)` tanpa henti — termasuk batch yang sudah selesai dan tab tersembunyi — dan tiap tick mengunduh semua baris + `rawData`. Batch 5.899 baris ≈ 7,6 MB+ per 3 dtk per tab terbuka, 3 SELECT penuh per tick di server.
+- **Perbaikan:** hook bersama `lib/use-batch-polling.ts` — polling hanya untuk status `processing`/`cancelling`/`mapping_pending`, berhenti saat final, jeda saat tab tersembunyi, interval melebar untuk batch besar (3→maks 15 dtk). Payload GET customer BELUM dipangkas/dipaginasi (halaman memakai semua baris untuk grid edit, banner adopsi, ringkasan error) — itu pekerjaan terpisah bila masih terasa berat.
+- **Aturan:** polling WAJIB berhenti saat status final dan jeda saat tab tersembunyi; jangan menyalin `setInterval` per halaman — pakai hook bersama.
+
+## 2026-12-15 — Penolakan Resend tidak terlihat: SDK mengembalikan `{error}`, bukan melempar (Fase 238)
+- **Gejala:** pelanggan baru mendaftar, email verifikasi tidak pernah tiba dan tidak tercatat di Resend; email reset password ke alamat yang sama sampai.
+- **Temuan:** `lib/email.ts` memanggil `resend.emails.send()` tanpa memeriksa hasilnya. Resend 4.x tidak melempar saat API menolak (domain, rate limit 429, validasi), melainkan mengembalikan `{ data: null, error }`. Job SEND_EMAIL tetap dianggap sukses ("Email job processed"): tanpa retry pg-boss, tanpa Sentry, tanpa jejak. Duplikat email sudah ditangani terpisah (409 di `app.ts`), jadi bukan itu penyebabnya.
+- **Perbaikan:** `assertEmailAccepted()` melempar saat `error` ada, sehingga worker mencatat, Sentry menangkap, dan pg-boss mengulang. Pesan error tanpa alamat penerima. Penyebab kasus pelanggan itu sendiri diverifikasi dari tabel `pgboss.job` dan log worker produksi.
+- **Aturan:** SDK pihak ketiga yang mengembalikan `{error}` WAJIB diperiksa nilai baliknya. Jangan menganggap "tidak melempar" berarti "berhasil".
+
+## 2026-12-15 — Password sementara dikirim lewat email tersimpan polos di `pgboss.job.data` (Fase 238)
+- **Temuan:** 3 email (akun pelanggan baru, akun staf baru, reset password staf oleh Super Admin) memuat `Password sementara: <strong>…</strong>` dalam teks biasa. Isi email ikut tersimpan di kolom `data` tabel `pgboss.job` sampai pg-boss membersihkannya. Siapa pun yang bisa membaca DB (atau backup) bisa melihat kredensial login. Flag `sensitive: true` hanya mencegah isi masuk LOG saat `RESEND_API_KEY` kosong, bukan dari tabel job.
+- **Perbaikan:** (1) email memuat tautan "Atur password" sekali pakai (`lib/set-password-link.ts`, memakai token reset bawaan Better Auth, berlaku 7 hari) dan TIDAK lagi memuat password; (2) worker membuang `data.html` dari job email setelah terkirim (`lib/email-job-redaction.ts`; `to`/`subject` dipertahankan untuk diagnosa). Respons API ke admin tetap mengembalikan `tempPassword` (ditampilkan sekali di layar admin, tidak disimpan). Baris lama di produksi dibersihkan dengan SQL sekali jalan.
+- **Catatan:** `signUpEmail` oleh admin tetap memicu email verifikasi bawaan Better Auth (sebelum admin menandai terverifikasi); email itu tidak berisi password.
+- **Aturan:** kredensial (password, token yang masih berlaku) TIDAK BOLEH ada di payload job queue maupun isi email. Pakai tautan sekali pakai, dan buang isi job setelah terkirim.

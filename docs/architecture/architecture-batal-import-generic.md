@@ -156,3 +156,10 @@ murni gate tambahan di endpoint baru.
 - `docs/decisions/adr-0013-batal-import.md`, `adr-0014-...md` — asal
   mekanisme & alasan kompleksitas PI/SI yang TIDAK berlaku di sini.
 - `docs/phases/phase-165-batal-import-generik-19-modul.md`
+
+## Fase 235 (2026-12-12) — batch macet `cancelling` dipulihkan otomatis
+Batch yang ditinggal di `cancelling` (handler `return` dini, kirim job gagal, worker mati, galat tak terduga) dipulihkan ke status akhir jujur (`cancelled_partial` bila ada baris sudah dibatalkan, selain itu `completed_with_errors`/`completed`) oleh `lib/cancel-recovery.ts`: saat worker mulai dan tiap 10 menit (`RECOVER_STUCK_CANCELLING`); handler memanggilnya langsung pada jalur gagal. Tidak pernah menyentuh Accurate. Detail → `docs/phases/phase-235-pemulihan-batch-cancelling-macet.md`.
+
+## Fase 236 (2026-12-12) — Retry menolak batch sibuk
+Retry di SEMUA 26 route impor mengklaim batch lewat `claimBatchForRetry` (`lib/claim-batch.ts`, satu UPDATE bersyarat); batch `processing`/`cancelling` → 409 `BATCH_BUSY`. Tes pagar `claim-batch.test.ts` mewajibkannya untuk modul baru. Detail → `docs/phases/phase-236-batch-busy-retry-semua-modul.md`.
+

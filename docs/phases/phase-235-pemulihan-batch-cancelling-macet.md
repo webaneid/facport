@@ -1,6 +1,6 @@
 # Fase 235 — Pemulihan batch "Batal Import" yang macet di status `cancelling`
 
-**Status:** Done sisi kode (2026-12-12), belum dirilis
+**Status:** Done, LIVE v2.57.0 (2026-12-12)
 **Mulai/Selesai:** 2026-12-12
 
 ## Latar belakang

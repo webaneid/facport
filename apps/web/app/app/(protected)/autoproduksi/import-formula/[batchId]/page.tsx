@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { describeImportActionError, type ImportActionErrorValue } from "@/lib/import-error-message";
 import { getProdApiOrigin } from "@/lib/get-prod-api-origin";
+import { useBatchPolling } from "@/lib/use-batch-polling";
 
 // § Fase 186 — Import Formula kini diproses job (status "processing" lalu completed/completed_with_errors), SAMA seperti modul import lain: halaman ini polling
 // selama memproses dan menampilkan progress bar.
@@ -64,13 +65,8 @@ export default function AutoproduksiFormulaImportResultPage() {
     return res.data as { updated: string[]; errors: { rowId: string; rowNumber: number; fields: string[] }[] };
   }
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch awal, pola standar
-    load();
-    const interval = setInterval(load, 3000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.batchId]);
+  // § Fase 238 — polling hanya selama batch bergerak (lib/use-batch-polling.ts).
+  useBatchPolling(load, detail?.batch, params.batchId);
 
   async function handleRetry() {
     setRetrying(true);

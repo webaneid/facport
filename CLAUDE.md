@@ -156,6 +156,7 @@ untuk task kecil, itu justru lebih mahal token.
 | Modul Purchase Return (Retur Pembelian) | `docs/architecture/architecture-purchase-return.md` |
 | Modul Sales Quotation (Penawaran Harga) | `docs/architecture/architecture-sales-quotation.md` |
 | Modul Sales Return (Retur Penjualan) | `docs/architecture/architecture-sales-return.md` |
+| Modul Pembayaran Gaji / Slip Gaji (RENCANA Fase 237; baca juga architecture-payroll-research.md) | `docs/architecture/architecture-payroll-slip.md` |
 | Cakupan data pelanggan (WAJIB dibaca sebelum membuat tabel/query data kerja atau modul import baru) | `docs/architecture/architecture-data-scope.md` |
 | Model langganan, paket, gating akses modul | `docs/architecture/architecture-subscription.md` |
 | User tambahan (seat), multi-instance modul, batas device, transfer kepemilikan Data Usaha | `docs/architecture/architecture-user-tambahan.md` |

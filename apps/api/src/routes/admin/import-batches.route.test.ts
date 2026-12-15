@@ -60,12 +60,12 @@ async function createCustomerWithBatch(fileName: string, module: string) {
 
   const [batch] = await db
     .insert(importBatches)
-    .values({ userId, subscriptionId: subscription!.id, module, fileName, totalRows: 2, status: "completed_with_errors" })
+    .values({ userId, subscriptionId: subscription!.id, module, fileName, totalRows: 2, status: "completed_with_errors", columnMapping: { "No Faktur": "poNumber" } })
     .returning();
 
   await db.insert(importBatchRows).values([
-    { batchId: batch!.id, rowNumber: 1, rawData: { billNumber: "INV-001" }, status: "success" },
-    { batchId: batch!.id, rowNumber: 2, rawData: { billNumber: "INV-002" }, status: "failed", errorMessage: "Vendor tidak ditemukan" },
+    { batchId: batch!.id, rowNumber: 1, rawData: { "No Faktur": "INV-001", Catatan: "tidak dikirim" }, status: "success" },
+    { batchId: batch!.id, rowNumber: 2, rawData: { "No Faktur": "INV-002", Catatan: "tidak dikirim" }, status: "failed", errorMessage: "Vendor tidak ditemukan" },
   ]);
 
   return { userId, batchId: batch!.id };
@@ -118,7 +118,29 @@ describe("GET /admin/import-batches/:batchId", () => {
     expect(body.summary).toEqual({ success: 1, failed: 1, pending: 0 });
     const failedRow = body.rows.find((r) => r.status === "failed");
     expect(failedRow?.errorMessage).toBe("Vendor tidak ditemukan");
-    expect(failedRow?.rawData).toEqual({ billNumber: "INV-002" });
+    // § Fase 238 — rawData dipangkas: hanya kolom nomor dokumen (poNumber → "No Faktur"), kolom lain TIDAK dikirim.
+    expect(failedRow?.rawData).toEqual({ "No Faktur": "INV-002" });
+  });
+
+  test("paginasi & filter status — total, limit/offset, dan ringkasan tetap utuh", async () => {
+    const adminCookie = await makeAdminCookie();
+    const { batchId } = await createCustomerWithBatch("paginasi.xlsx", "sales_invoice");
+    const get = async (qs: string) => {
+      const res = await testApp.handle(new Request(`http://localhost/admin/import-batches/${batchId}${qs}`, { headers: { cookie: adminCookie } }));
+      expect(res.status).toBe(200);
+      return (await res.json()) as { summary: { success: number; failed: number; pending: number }; rows: { rowNumber: number }[]; pagination: { total: number; limit: number; offset: number } };
+    };
+    const page1 = await get("?limit=1&offset=0");
+    expect(page1.rows).toHaveLength(1);
+    expect(page1.pagination).toEqual({ total: 2, limit: 1, offset: 0 });
+    expect(page1.summary).toEqual({ success: 1, failed: 1, pending: 0 }); // ringkasan = seluruh batch, bukan halaman
+    const page2 = await get("?limit=1&offset=1");
+    expect(page2.rows[0]?.rowNumber).not.toBe(page1.rows[0]?.rowNumber);
+    const failedOnly = await get("?status=failed");
+    expect(failedOnly.pagination.total).toBe(1);
+    expect(failedOnly.rows).toHaveLength(1);
+    const bad = await testApp.handle(new Request(`http://localhost/admin/import-batches/${batchId}?status=ngawur`, { headers: { cookie: adminCookie } }));
+    expect(bad.status).toBe(422);
   });
 
   test("404 kalau batch tidak ditemukan", async () => {

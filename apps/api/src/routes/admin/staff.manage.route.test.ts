@@ -1,10 +1,11 @@
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, spyOn } from "bun:test";
 import { Elysia } from "elysia";
 import { and, eq, desc } from "drizzle-orm";
 import { auth } from "../../lib/auth";
 import { adminStaffRoute } from "./staff.route";
 import { db } from "../../lib/db";
 import { roles, userRoles, auditLogs, session, account, user as userTable } from "../../db/schema";
+import { boss } from "../../lib/queue";
 
 // § Fase 216, ADR-0053 — ubah tingkat staf (Admin ↔ Super Admin, atomik) dan reset kata sandi staf, HANYA Super Admin. Guard: bukan diri sendiri, harus staf, konfirmasi ketik email dicek
 // server, akun anonim/nonaktif ditolak sesuai aturan, sesi dicabut, audit tanpa sandi. Catatan: penjaga "Super Admin aktif terakhir" tidak bisa dipicu lewat endpoint (pemanggil sendiri
@@ -143,9 +144,23 @@ describe("POST /admin/staff/:id/reset-password", () => {
     const admin = await makeUser(["admin"]);
     const target = await makeUser(["staff"]);
     expect(await sessionCount(target.id)).toBeGreaterThan(0);
-    const res = await post(admin.cookie, `/${target.id}/reset-password`, { confirm: target.email });
+    const sent: { to: string; html: string }[] = [];
+    const spy = spyOn(boss, "send").mockImplementation((async (_n: string, data: unknown) => {
+      sent.push(data as { to: string; html: string });
+      return "job-id";
+    }) as never);
+    let res: Response;
+    try {
+      res = await post(admin.cookie, `/${target.id}/reset-password`, { confirm: target.email });
+    } finally {
+      spy.mockRestore();
+    }
     expect(res.status).toBe(200);
     const body = (await res.json()) as { email: string; tempPassword: string };
+    // § Fase 238 — email reset TIDAK memuat password (hanya tautan atur-password).
+    const mail = sent.find((m) => m.to === target.email)!;
+    expect(mail.html).not.toContain(body.tempPassword);
+    expect(mail.html).toContain("/reset-password/");
     expect(body.email).toBe(target.email);
     expect(body.tempPassword.length).toBeGreaterThanOrEqual(12);
     expect(await sessionCount(target.id)).toBe(0);

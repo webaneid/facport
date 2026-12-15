@@ -1,6 +1,6 @@
 # Fase 236 — Retry menolak batch yang sedang diproses/dibatalkan di SEMUA modul (BATCH_BUSY, klaim atomik)
 
-**Status:** Done sisi kode (2026-12-12), belum dirilis
+**Status:** Done, LIVE v2.57.0 (2026-12-12)
 **Mulai:** 2026-12-12
 
 ## Latar belakang

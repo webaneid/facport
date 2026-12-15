@@ -1,6 +1,6 @@
 # Arsitektur — Penautan Baris Dokumen Sumber Otomatis ("pengganti VLOOKUP")
 
-**Status:** SEBAGIAN SELESAI (diperbarui 2026-12-12). Relasi 1–4 dan 6–7 (nomor tabel § 3) berjalan dengan ID baris: DO←SO (Fase 158/171), PI←RI dan PI←PO (226), RI←PO (225), SI←DO/SO/SQ dan SO←SQ (233). BELUM: PI←PR dan PO←PR (menunggu permintaan client). Mekanisme baku di § 6.
+**Status:** SEBAGIAN SELESAI (diperbarui 2026-12-12, LIVE v2.57.0). SUDAH berjalan dengan ID baris: Delivery Order ← Sales Order (Fase 158/171; label cadangan di Notes SO Fase 234), Receive Item ← PO (225), Faktur Pembelian ← Receive Item dan ← PO (226), Sales Invoice ← DO/SO/SQ dan Sales Order ← SQ (233). BELUM: Faktur Pembelian ← Purchase Requisition dan Purchase Order ← Purchase Requisition (menunggu permintaan client). Mekanisme baku di § 6.
 
 ## 1. Masalah yang diselesaikan
 Di Accurate, dokumen turunan (mis. Delivery Order) menautkan **tiap barisnya ke satu baris tertentu** di dokumen sumber (mis. Sales Order). Penanda baris adalah **ID baris internal** (`detailItem[].id` di respons `*/detail.do`), BUKAN nomor dokumen atau Item No. Kalau dokumen sumber memuat Item No yang sama di beberapa baris (dipesan per minggu/termin/batch), nomor dokumen + Item No ambigu → baris bisa tertaut ke baris yang salah **tanpa error** (sisa kuantitas dan status "terpenuhi" di dokumen sumber jadi salah).
@@ -17,14 +17,14 @@ Spesifikasi resmi Accurate (`docs/referencehtml/accurate-openapi.json`, diperiks
 
 | # | Dokumen turunan ← sumber | Field nomor (resmi) | Field ID baris | Bukti |
 |---|---|---|---|---|
-| 1 | Delivery Order ← Sales Order | `salesOrderNumber` | `salesOrderDetailId` | **Sudah dibangun** (158/171) |
-| 2 | Purchase Invoice ← Receive Item | `receiveItemNumber` | `receiveItemDetailId` | **Dikonfirmasi Accurate Support** (wajib bila Item No kembar) |
-| 3 | Purchase Invoice ← Purchase Order | `purchaseOrderNumber` | (diduga `purchaseOrderDetailId`) | belum |
-| 4 | Purchase Invoice ← Purchase Requisition | `purchaseRequisitionNumber` | (diduga `purchaseRequisitionDetailId`) | belum |
-| 5 | Sales Invoice ← DO / SO / SQ | `deliveryOrderNumber` / `salesOrderNumber` / `salesQuotationNumber` | (diduga `...DetailId`) | belum |
-| 6 | Sales Order ← Sales Quotation | `salesQuotationNumber` | (diduga `salesQuotationDetailId`) | teramati client di Accurate native ("Item A" ganda tertarik salah); Fase 169 sudah membaca SQ untuk mengisi item |
-| 7 | Receive Item ← Purchase Order | `purchaseOrderNumber` | (diduga `purchaseOrderDetailId`) | belum |
-| 8 | Purchase Order ← Purchase Requisition | `purchaseRequisitionNumber` | (diduga `purchaseRequisitionDetailId`) | belum |
+| 1 | Delivery Order ← Sales Order | `salesOrderNumber` | `salesOrderDetailId` | **Sudah dibangun** (158/171) — ✅ **Selesai** (Fase 158/171; label cadangan Notes SO Fase 234) |
+| 2 | Purchase Invoice ← Receive Item | `receiveItemNumber` | `receiveItemDetailId` | **Dikonfirmasi Accurate Support** (wajib bila Item No kembar) — ✅ **Selesai** (Fase 226) |
+| 3 | Purchase Invoice ← Purchase Order | `purchaseOrderNumber` | (diduga `purchaseOrderDetailId`) | terbukti uji nyata Accurate dev 2026-11-26 — ✅ **Selesai** (Fase 226) |
+| 4 | Purchase Invoice ← Purchase Requisition | `purchaseRequisitionNumber` | (diduga `purchaseRequisitionDetailId`) | belum — ❌ belum dikerjakan |
+| 5 | Sales Invoice ← DO / SO / SQ | `deliveryOrderNumber` / `salesOrderNumber` / `salesQuotationNumber` | (diduga `...DetailId`) | terbukti uji nyata Accurate dev 2026-12-12 (`deliveryOrderDetailId`/`salesOrderDetailId`/`salesQuotationDetailId` diterima) — ✅ **Selesai** (Fase 233) |
+| 6 | Sales Order ← Sales Quotation | `salesQuotationNumber` | (diduga `salesQuotationDetailId`) | teramati client di Accurate native ("Item A" ganda tertarik salah); Fase 169 sudah membaca SQ untuk mengisi item; ID baris `salesQuotationDetailId` terbukti uji nyata 2026-12-12 — ✅ **Selesai** (Fase 233) |
+| 7 | Receive Item ← Purchase Order | `purchaseOrderNumber` | (diduga `purchaseOrderDetailId`) | terbukti uji nyata Accurate dev 2026-11-26 — ✅ **Selesai** (Fase 225) |
+| 8 | Purchase Order ← Purchase Requisition | `purchaseRequisitionNumber` | (diduga `purchaseRequisitionDetailId`) | belum — ❌ belum dikerjakan |
 (Item Requisition/Item Transfer ← Sales Order termasuk daftar lama; di luar daftar enam fitur yang ditanyakan client.)
 
 ## 4. Rancangan (setelah Discovery)

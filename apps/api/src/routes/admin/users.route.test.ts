@@ -93,6 +93,47 @@ describe("POST /admin/users", () => {
     expect(subs.length).toBe(0);
   });
 
+  // § Fase 238 — password sementara TIDAK BOLEH ada di isi email (tersimpan di pgboss.job.data). Email memuat tautan atur-password sekali pakai.
+  test("email akun baru tanpa password; tautan atur-password sekali pakai benar-benar bisa dipakai login", async () => {
+    const adminCookie = await makeAdminCookie();
+    const email = `admin-users-setpw-${runId}@test.local`;
+    const sent: { to: string; subject: string; html: string }[] = [];
+    const spy = spyOn(boss, "send").mockImplementation((async (_n: string, data: unknown) => {
+      sent.push(data as { to: string; subject: string; html: string });
+      return "job-id";
+    }) as never);
+    try {
+      const res = await postAdminUser(adminCookie, { email, name: "Set Password User" });
+      expect(res.status).toBe(200);
+      const { tempPassword } = (await res.json()) as { tempPassword: string };
+      // Semua email ke alamat ini (termasuk verifikasi bawaan Better Auth saat sign-up) tidak boleh memuat password; email sambutan = yang memuat tautan atur-password.
+      const mails = sent.filter((m) => m.to === email);
+      for (const m of mails) expect(m.html).not.toContain(tempPassword);
+      const mail = mails.find((m) => m.html.includes("/reset-password/"))!;
+      expect(mail.html).not.toContain("Password sementara");
+      const url = /href="([^"]*\/reset-password\/[^"]+)"/.exec(mail.html)?.[1];
+      expect(url).toBeTruthy();
+      const token = new URL(url!).pathname.split("/").pop()!;
+
+      const newPassword = "PasswordBaru-12345!";
+      const reset = await testApp.handle(
+        new Request("http://localhost/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newPassword, token }) }),
+      );
+      expect(reset.status).toBe(200);
+      const login = await testApp.handle(
+        new Request("http://localhost/api/auth/sign-in/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: newPassword }) }),
+      );
+      expect(login.status).toBe(200);
+      // sekali pakai: token yang sama ditolak untuk kedua kalinya
+      const again = await testApp.handle(
+        new Request("http://localhost/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ newPassword: "Lain-12345678!", token }) }),
+      );
+      expect(again.status).toBe(400);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   // § BUG DITEMUKAN & DIPERBAIKI 2026-09-27 (audit menyeluruh) — pola sama
   // `admin/staff.route.ts`: Better Auth balikin user SINTETIS/PALSU (bukan
   // throw) untuk email yang sudah terdaftar — tanpa deteksi ini, kode
