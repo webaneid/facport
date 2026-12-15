@@ -16,6 +16,7 @@ import { api } from "@/lib/api-client";
 import { describeImportActionError, type ImportActionErrorValue } from "@/lib/import-error-message";
 import { getProdApiOrigin } from "@/lib/get-prod-api-origin";
 import { ImportErrorSummary } from "@/components/import/import-error-summary";
+import { useBatchPolling } from "@/lib/use-batch-polling";
 
 type Row = {
   id: string;
@@ -64,13 +65,8 @@ export default function JobCostingImportResultPage() {
     return res.data as { updated: string[]; errors: { rowId: string; rowNumber: number; fields: string[] }[] };
   }
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch awal + polling status batch, pola standar
-    load();
-    const interval = setInterval(load, 3000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.batchId]);
+  // § Fase 238 — polling hanya selama batch bergerak (lib/use-batch-polling.ts).
+  useBatchPolling(load, detail?.batch, params.batchId);
 
   async function handleRetry() {
     setRetrying(true);
