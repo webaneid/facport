@@ -7,6 +7,7 @@ import { permissionPlugin } from "../../lib/permission";
 import { boss, JOBS, startQueue } from "../../lib/queue";
 import { env } from "../../lib/env";
 import { escapeHtml } from "../../lib/email";
+import { issueSetPasswordLink } from "../../lib/set-password-link";
 import { safeSignUpEmail } from "../../lib/auth-errors";
 import { auth } from "../../lib/auth";
 import { logger } from "../../lib/logger";
@@ -115,13 +116,15 @@ export const adminStaffRoute = new Elysia({ prefix: "/admin/staff" })
     const safeName = escapeHtml(body.name);
     const adminOrigin = getAdminOrigin();
     const loginUrl = `${adminOrigin}/login`;
+    const setPasswordUrl = await issueSetPasswordLink(userId, adminOrigin);
+    const safeEmail = escapeHtml(body.email);
     const roleLabel = body.role === "admin" ? "Super Admin" : "Admin";
     await startQueue();
     await boss.send(JOBS.SEND_EMAIL, {
       to: body.email,
       subject: "Akun admin Facport kamu sudah dibuat",
-      html: `<p>Halo ${safeName},</p><p>Akun admin Facport kamu (role: ${roleLabel}) sudah dibuat. Berikut kredensial login kamu:</p><p>Email: ${body.email}<br>Password sementara: <strong>${tempPassword}</strong></p><p>Login di sini: <a href="${loginUrl}">${loginUrl}</a></p><p>Segera ganti password setelah login pertama.</p>`,
-      // § pola sama `admin/users.route.ts` — password plaintext, JANGAN masuk log terstruktur.
+      html: `<p>Halo ${safeName},</p><p>Akun admin Facport kamu (role: ${roleLabel}) sudah dibuat. Email login: <strong>${safeEmail}</strong></p><p>Atur password kamu lewat link berikut (sekali pakai, berlaku 7 hari): <a href="${setPasswordUrl}">Atur password</a></p><p>Setelah itu login di sini: <a href="${loginUrl}">${loginUrl}</a></p>`,
+      // § tautan atur-password sekali pakai (lib/set-password-link.ts) — password TIDAK ada di email, tetap jangan masuk log terstruktur.
       sensitive: true,
     });
 
@@ -300,12 +303,13 @@ export const adminStaffRoute = new Elysia({ prefix: "/admin/staff" })
 
       // Sandi SUDAH diganti: kegagalan antre email tidak boleh menggagalkan respons (Super Admin masih menerima sandi dan bisa menyampaikannya).
       try {
+        const setPasswordUrl = await issueSetPasswordLink(target.id, getAdminOrigin());
         await startQueue();
         await boss.send(JOBS.SEND_EMAIL, {
           to: target.email,
           subject: "Kata sandi akun admin Facport kamu direset",
-          html: `<p>Halo ${escapeHtml(target.name)},</p><p>Kata sandi akun admin Facport kamu direset oleh Super Admin. Kredensial login baru:</p><p>Email: ${escapeHtml(target.email)}<br>Password sementara: <strong>${tempPassword}</strong></p><p>Login di sini: <a href="${getAdminOrigin()}/login">${getAdminOrigin()}/login</a></p><p>Segera ganti password setelah login.</p>`,
-          sensitive: true, // password plaintext, JANGAN masuk log terstruktur
+          html: `<p>Halo ${escapeHtml(target.name)},</p><p>Kata sandi akun admin Facport kamu direset oleh Super Admin (email login: <strong>${escapeHtml(target.email)}</strong>).</p><p>Atur password baru lewat link berikut (sekali pakai, berlaku 7 hari): <a href="${setPasswordUrl}">Atur password</a></p><p>Setelah itu login di sini: <a href="${getAdminOrigin()}/login">${getAdminOrigin()}/login</a></p>`,
+          sensitive: true, // tautan atur-password = kredensial sekali pakai (password TIDAK ada di email)
         });
       } catch (err) {
         logger.warn({ err: err instanceof Error ? err.message : "unknown" }, "Email reset kata sandi gagal diantrekan"); // tanpa PII/sandi

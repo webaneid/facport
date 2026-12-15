@@ -11,6 +11,7 @@ import { getOrCreateDefaultDataUsaha } from "../../lib/data-usaha";
 import { boss, JOBS, startQueue } from "../../lib/queue";
 import { env } from "../../lib/env";
 import { escapeHtml } from "../../lib/email";
+import { issueSetPasswordLink } from "../../lib/set-password-link";
 import { safeSignUpEmail } from "../../lib/auth-errors";
 import { parseContact } from "../../lib/phone";
 import { deriveInternalReason, internalChangeImpact, internalUserIdsSubquery } from "../../lib/internal-accounts";
@@ -338,6 +339,7 @@ export const adminUsersRoute = new Elysia({ prefix: "/admin/users" })
       const safeName = escapeHtml(body.name);
       const appOrigin = getAppOrigin();
       const loginUrl = `${appOrigin}/login`;
+      const setPasswordUrl = await issueSetPasswordLink(userId, appOrigin);
       const planListHtml = planRows.length > 0 ? `<ul>${planRows.map((p) => `<li>${escapeHtml(p.name)}</li>`).join("")}</ul>` : "";
       const actionHtml = orderId
         ? `<p>Selesaikan pembayaran di sini: <a href="${appOrigin}/billing/${orderId}/pay">${appOrigin}/billing/${orderId}/pay</a> (total ${amountDue ? `Rp${amountDue.toLocaleString("id-ID")}` : ""})</p>`
@@ -348,12 +350,12 @@ export const adminUsersRoute = new Elysia({ prefix: "/admin/users" })
       await boss.send(JOBS.SEND_EMAIL, {
         to: body.email,
         subject: "Selamat datang di Facport",
-        html: `<p>Halo ${safeName},</p><p>Akun Facport kamu sudah dibuat admin. Berikut kredensial login kamu:</p><p>Email: ${body.email}<br>Password sementara: <strong>${tempPassword}</strong></p><p>Login di sini: <a href="${loginUrl}">${loginUrl}</a></p>${planListHtml}${actionHtml}<p>Segera ganti password setelah login pertama.</p>`,
+        html: `<p>Halo ${safeName},</p><p>Akun Facport kamu sudah dibuat admin dengan email <strong>${escapeHtml(body.email)}</strong>.</p><p>Atur password kamu lewat link berikut (sekali pakai, berlaku 7 hari): <a href="${setPasswordUrl}">Atur password</a></p><p>Setelah itu login di sini: <a href="${loginUrl}">${loginUrl}</a></p>${planListHtml}${actionHtml}`,
         // § security review 2026-09-04 (Medium) — email ini berisi
         // password PLAINTEXT nyata, beda dari link verifikasi (nilai
         // kredensial nol) — JANGAN pernah masuk log terstruktur kalau
         // RESEND_API_KEY kosong (§ lib/email.ts `sendEmail` § sensitive).
-        sensitive: true,
+        sensitive: true, // tautan atur-password = kredensial sekali pakai (password TIDAK ada di email, § lib/set-password-link.ts)
       });
 
       return { id: userId, email: body.email, tempPassword, invoiceId, orderId, amountDue, subscriptionIds };
