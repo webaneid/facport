@@ -1,3 +1,18 @@
+## <small>2.57.1 (2026-12-15)</small>
+
+* chore: rilis Fase 238 (detail batch admin berpaginasi, polling customer hemat, sendEmail tidak menel ([8634e78](https://github.com/webaneid/facport/commit/8634e78))
+* security(api): email akun baru/reset tanpa password — tautan atur-password sekali pakai + isi job em ([bf4b2a3](https://github.com/webaneid/facport/commit/bf4b2a3))
+* fix(api web): detail batch admin berpaginasi + rawData dipangkas, error state di halaman (Fase 238) ([5e2e53a](https://github.com/webaneid/facport/commit/5e2e53a))
+* fix(api): sendEmail melempar saat Resend menolak kiriman (SDK mengembalikan {error}, bukan throw) (F ([fed3225](https://github.com/webaneid/facport/commit/fed3225))
+* perf(web): polling Hasil Import customer berhenti saat batch final, jeda saat tab tersembunyi, inter ([3bc1e68](https://github.com/webaneid/facport/commit/3bc1e68))
+* docs: Fase 237 rencana import slip gaji (arsitektur, phase doc, status bukti, keputusan terbuka) ([08c5188](https://github.com/webaneid/facport/commit/08c5188))
+* docs: gaji — client minta kita bangun template dari nol, catatan scope extraScopes ([ffe4306](https://github.com/webaneid/facport/commit/ffe4306))
+* docs: konteks slip gaji, riwayat tindakan, pesan client terkirim, langkah berikutnya ([2f52b8d](https://github.com/webaneid/facport/commit/2f52b8d))
+* docs: koreksi riset gaji — endpoint employee-payment terbukti ada (403 scope), simpan dokumen API cl ([8504caa](https://github.com/webaneid/facport/commit/8504caa))
+* docs: produksi v2.57.0 (Fase 233-236 live, backup 2026-12-11_1917), status fase diperbarui ([5f13b1c](https://github.com/webaneid/facport/commit/5f13b1c))
+* docs: rapikan status relasi dokumen sumber (Fase 196/208/233-236), arsitektur batal import dan job ([9f322b3](https://github.com/webaneid/facport/commit/9f322b3))
+* docs: riset API slip gaji Accurate (belum ada endpoint, menunggu client) ([d9a8ff1](https://github.com/webaneid/facport/commit/d9a8ff1))
+
 ## 2.57.0 (2026-12-11)
 
 * chore: rilis Fase 233-236 (ID baris sumber penjualan, DO←SO via Notes, pemulih Batal Import macet, R ([4e7ea4f](https://github.com/webaneid/facport/commit/4e7ea4f))
