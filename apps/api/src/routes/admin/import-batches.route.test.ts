@@ -128,7 +128,7 @@ describe("GET /admin/import-batches/:batchId", () => {
     const get = async (qs: string) => {
       const res = await testApp.handle(new Request(`http://localhost/admin/import-batches/${batchId}${qs}`, { headers: { cookie: adminCookie } }));
       expect(res.status).toBe(200);
-      return (await res.json()) as { summary: { success: number; failed: number }; rows: { rowNumber: number }[]; pagination: { total: number; limit: number; offset: number } };
+      return (await res.json()) as { summary: { success: number; failed: number; pending: number }; rows: { rowNumber: number }[]; pagination: { total: number; limit: number; offset: number } };
     };
     const page1 = await get("?limit=1&offset=0");
     expect(page1.rows).toHaveLength(1);
