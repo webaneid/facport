@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { eq, desc, count } from "drizzle-orm";
+import { and, asc, eq, desc, count, sql } from "drizzle-orm";
 import { db } from "../../lib/db";
 import { importBatches, importBatchRows, roles, userRoles, user as userTable } from "../../db/schema";
 import { permissionPlugin } from "../../lib/permission";
@@ -78,24 +78,50 @@ export const adminImportBatchesRoute = new Elysia({ prefix: "/admin" })
   )
   .get(
     "/import-batches/:batchId",
-    async ({ params, set }) => {
+    async ({ params, query, set }) => {
       const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, params.batchId));
       if (!batch) {
         set.status = 404;
         return { code: "BATCH_NOT_FOUND" };
       }
-      const rows = await db.select().from(importBatchRows).where(eq(importBatchRows.batchId, batch.id));
-      const summary = {
-        pending: rows.filter((r) => r.status === "pending").length,
-        success: rows.filter((r) => r.status === "success").length,
-        failed: rows.filter((r) => r.status === "failed").length,
-      };
-      // § bentuk response SENGAJA SAMA PERSIS dengan `GET
-      // /{modul}/import/:batchId` versi customer (§
-      // `purchase-invoice-import.route.ts` dst) — 3 halaman admin (satu
-      // per modul) reuse endpoint generik INI, cukup baca `batch.module`
-      // buat tahu tampilan mana yang dirender, field lain identik.
-      return { batch, summary, rows };
+      // § Fase 238 — batch besar (insiden 2026-12-15: Sales Invoice 5.899 baris, ±7,6 MB rawData)
+      // bikin halaman admin lama muncul. Sekarang: ringkasan dihitung di DB (GROUP BY, bukan
+      // memuat semua baris), baris DIPAGINASI, dan `rawData` dipangkas jadi SATU kolom nomor
+      // dokumen saja — satu-satunya bagian rawData yang dipakai tampilan admin (Purchase
+      // Invoice/Sales Invoice/Sales Receipt). Bentuk `rawData` {kolom: nilai} dipertahankan
+      // supaya tampilan modul tidak perlu diubah.
+      const limit = query.limit ?? 100;
+      const offset = query.offset ?? 0;
+      const mapping = (batch.columnMapping ?? {}) as Record<string, string>;
+      const numberField = batch.module === "purchase_invoice" ? "billNumber" : batch.module === "sales_invoice" ? "poNumber" : batch.module === "sales_receipt" ? "receiptNumber" : null;
+      const numberColumn = numberField ? (Object.entries(mapping).find(([, f]) => f === numberField)?.[0] ?? null) : null;
+      // Nama kolom Excel datang dari data user → selalu lewat parameter binding, bukan string concat.
+      const docNumber = numberColumn ? sql<string | null>`${importBatchRows.rawData} ->> ${numberColumn}` : sql<string | null>`null`;
+
+      const where = query.status ? and(eq(importBatchRows.batchId, batch.id), eq(importBatchRows.status, query.status)) : eq(importBatchRows.batchId, batch.id);
+      const [statusCounts, [filtered], rowsRaw] = await Promise.all([
+        db.select({ status: importBatchRows.status, n: count() }).from(importBatchRows).where(eq(importBatchRows.batchId, batch.id)).groupBy(importBatchRows.status),
+        db.select({ n: count() }).from(importBatchRows).where(where),
+        db
+          .select({
+            id: importBatchRows.id,
+            rowNumber: importBatchRows.rowNumber,
+            status: importBatchRows.status,
+            accurateTransactionId: importBatchRows.accurateTransactionId,
+            errorMessage: importBatchRows.errorMessage,
+            docNumber,
+          })
+          .from(importBatchRows)
+          .where(where)
+          .orderBy(...(numberColumn ? [sql`${docNumber} asc nulls last`, asc(importBatchRows.rowNumber)] : [asc(importBatchRows.rowNumber)]))
+          .limit(limit)
+          .offset(offset),
+      ]);
+      const countOf = (s: string) => statusCounts.find((r) => r.status === s)?.n ?? 0;
+      const summary = { pending: countOf("pending"), success: countOf("success"), failed: countOf("failed") };
+      const rows = rowsRaw.map(({ docNumber: dn, ...r }) => ({ ...r, rawData: numberColumn && dn != null ? { [numberColumn]: dn } : {} }));
+      // § `batch` TANPA kolom berat? `batch` hanya 1 baris — aman dikirim utuh (bentuk lama dipertahankan).
+      return { batch, summary, rows, pagination: { total: filtered?.n ?? 0, limit, offset } };
     },
     {
       // § TIDAK ada cek ownership/subscription (beda dari versi
@@ -103,5 +129,10 @@ export const adminImportBatchesRoute = new Elysia({ prefix: "/admin" })
       // memang tujuan fitur ini. `users.view` cukup (read-only).
       permission: "users.view",
       params: t.Object({ batchId: t.String({ format: "uuid" }) }),
+      query: t.Object({
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 200 })),
+        offset: t.Optional(t.Numeric({ minimum: 0 })),
+        status: t.Optional(t.Union([t.Literal("pending"), t.Literal("success"), t.Literal("failed")])),
+      }),
     },
   );

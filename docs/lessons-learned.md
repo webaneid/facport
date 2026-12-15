@@ -6580,3 +6580,9 @@ Mengirim `purchaseOrderNumber` saja membuat Accurate menautkan semua baris kemba
 - **Mengapa bertahan 2,5 bulan:** guard ditulis per-route, dicatat sebagai temuan "Medium", tak ada tes yang memaksa modul baru memilikinya.
 - **Aturan:** transisi status yang memulai pekerjaan (`→ processing`) = SATU `UPDATE … WHERE status NOT IN (…) RETURNING` lewat helper bersama (`claimBatchForRetry`), plus tes pagar yang memindai semua route. Temuan audit "ada di sebagian modul" harus dijawab dengan helper + pagar, bukan menambal modul satu per satu.
 
+
+## 2026-12-15 — Endpoint detail batch admin memuat semua baris + rawData; batch 5.899 baris bikin halaman lama muncul (Fase 238)
+- **Gejala:** log aktivitas customer di `admin/import-batches/[batchId]` loading sangat lama (skeleton), console hanya `AbortError`. Batch Sales Invoice 5.899 baris, `raw_data` ±7,6 MB terkompres.
+- **Akar:** `GET /admin/import-batches/:batchId` memuat SEMUA baris + `rawData` utuh dalam satu respons, lalu halaman merender ribuan `<TableRow>`. Padahal tabel hanya memakai 4 kolom, dan `rawData` hanya satu kolom nomor dokumen (PI/SI/Sales Receipt). Halaman juga tanpa `try/catch`, jadi kegagalan tidak tampak.
+- **Perbaikan:** ringkasan dihitung `GROUP BY` di DB; baris dipaginasi (default 100, maks 200) + filter status; `rawData` dipangkas ke satu kolom nomor dokumen (nama kolom lewat parameter binding); halaman punya error state + tombol "Coba lagi".
+- **Aturan:** endpoint detail yang bisa dipakai batch ribuan baris WAJIB paginasi dan hanya mengirim kolom yang dirender. Jangan memakai `select()` penuh pada `import_batch_rows`. Halaman halaman customer `…/import/[batchId]` belum dicek untuk pola yang sama.
