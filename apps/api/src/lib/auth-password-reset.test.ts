@@ -4,6 +4,7 @@ import { eq, like } from "drizzle-orm";
 import { auth } from "./auth";
 import { db } from "./db";
 import { user as userTable, verification } from "../db/schema";
+import { expireVerificationThrottle } from "./verification-email-throttle.test-helper";
 import { boss } from "./queue";
 
 // § 2026-10-07 — laporan client: ganti password 2× lewat link email, login tetap gagal. Akar masalah: email BELUM terverifikasi (daftar mandiri), dan reset password
@@ -73,6 +74,7 @@ describe("kirim ulang email verifikasi untuk akun lama yang belum terverifikasi"
   test("login password benar → 403 EMAIL_NOT_VERIFIED → kirim ulang → email baru terkirim ke alamatnya → klik link = terverifikasi + login berhasil", async () => {
     const email = `resend-verify-${runId}@test.local`;
     await signUp(email, "PasswordRahasia123!");
+    await expireVerificationThrottle(email); // Fase 243: jeda 10 menit dari email daftar dianggap lewat
     const sent: { to: string; subject: string; html: string }[] = [];
     const spy = spyOn(boss, "send").mockImplementation((async (_name: string, data: unknown) => {
       sent.push(data as { to: string; subject: string; html: string });
@@ -85,7 +87,7 @@ describe("kirim ulang email verifikasi untuk akun lama yang belum terverifikasi"
       expect(sent[0]!.to).toBe(email);
       expect(sent[0]!.subject).toBe("Verifikasi email Facport");
 
-      // tombol "Kirim ulang" (endpoint eksplisit) tetap berfungsi
+      // tombol "Kirim ulang" (endpoint eksplisit) tetap berfungsi (respons sukses; email baru ditahan jeda 10 menit karena baru saja dikirim)
       const resend = await post("/api/auth/send-verification-email", { email, callbackURL: "http://localhost/" });
       expect(resend.status).toBe(200);
       expect(sent).toHaveLength(2);
@@ -155,6 +157,7 @@ describe("verifikasi email otomatis saat login & masa link", () => {
   test("link verifikasi berlaku 24 jam (bukan 1 jam bawaan)", async () => {
     const email = `autosend-expiry-${runId}@test.local`;
     await signUp(email, "PasswordBenar123!");
+    await expireVerificationThrottle(email);
     const { sent, spy } = sentTo();
     try {
       await post("/api/auth/sign-in/email", { email, password: "PasswordBenar123!" });

@@ -405,3 +405,19 @@ Riset: format field baca BENAR (lihat catatan terverifikasi di atas), jadi akar 
 - **Kolom:** Tanggal Produksi, No./Nama Formula, Kode/Nama Barang Jadi, Qty, Satuan, Cabang, Gudang Barang Jadi/Bahan Baku, Proyek, Departemen, Status (Indonesia), No. Transaksi Accurate, Pesan Galat, Waktu Input. **Waktu Input** dirender di zona waktu perusahaan (`company.timezone`); penyimpanan tetap UTC.
 - **Keamanan:** sel teks xlsx bertipe string, jadi pesan galat berawalan `=` tidak dieksekusi (diuji); data hanya milik langganan pemanggil (diuji isolasi antar pengguna).
 - **UI:** `HistoryExportButton` di halaman Riwayat (dua pilihan tanggal, default hari ini, tombol terkunci bila rentang tidak sah / sedang mengunduh).
+
+
+## Fase 240 — Hasil per Resep (batch yield)
+
+- Kolom baru `autoproduksi_formulas.yield_quantity numeric(18,4) NOT NULL DEFAULT 1` (migrasi `0058`). 1 = perilaku lama (takaran per 1 unit Barang Jadi).
+- Takaran Bahan Baku = untuk SATU resep yang menghasilkan `yieldQuantity` unit. Contoh: Hasil per Resep 120, tepung 24 kg.
+- Input Produksi: kebutuhan = `takaran × (qty produksi ÷ hasil per resep)`, dibulatkan 4 desimal (`scaleRawMaterialQuantity` di `lib/autoproduksi.ts`). Hasil = 1 → hitungan lama persis tanpa pembulatan. Barang Jadi tetap = qty produksi.
+- Harga Standar (`standardCost`) TETAP per 1 unit Barang Jadi (keputusan user 2026-12-17) — nilai persediaan Accurate tidak berubah.
+- Excel Import/Export Formula: kolom OPSIONAL "Hasil per Resep" di baris BJ (kolom "Jumlah" BJ tetap diabaikan — file lama aman). Kosong = 1; diisi harus angka > 0 dan ≤ 99.999.999.
+- Form Formula: field "Hasil per Resep" (kosong = 1). API: `yieldQuantity` opsional di POST/PUT (> 0). Catatan: PUT tanpa field ini mengembalikan ke 1.
+- Formula lama TIDAK berubah. Dokumen Accurate yang dihasilkan tidak berubah bentuk, hanya angka kuantitas bahan.
+
+## Fase 241 — Gudang per Bahan Baku di Formula
+- Kolom `autoproduksi_formula_items.warehouse_name varchar(100)` nullable (migrasi `0059`). Opsional; formula lama tidak berubah.
+- Prioritas gudang bahan saat produksi: gudang bahan di Formula → Gudang Bahan Baku Input Produksi → Default settings → tidak dikirim (`buildProductionEntryPayload`, `lib/autoproduksi.ts`).
+- Excel Import/Export Formula: kolom "Gudang Bahan Baku" di baris BB. Detail & batas: `docs/phases/phase-241-autoproduksi-gudang-bahan-per-cabang.md`.

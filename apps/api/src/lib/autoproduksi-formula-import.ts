@@ -49,6 +49,7 @@ export async function processFormulaBatchRows(
             finishedGoodItemUnitName: record.finishedGoodItemUnitName,
             finishedGoodItemName: record.finishedGoodItemName,
             standardCost: record.standardCost,
+            yieldQuantity: record.yieldQuantity,
             adjustmentAccountNo: record.adjustmentAccountNo,
             isActive: record.isActive,
           })
@@ -60,6 +61,7 @@ export async function processFormulaBatchRows(
             itemUnitName: item.itemUnitName,
             itemName: item.itemName,
             quantity: item.quantity,
+            warehouseName: item.warehouseName,
             sortOrder: index,
           })),
         );

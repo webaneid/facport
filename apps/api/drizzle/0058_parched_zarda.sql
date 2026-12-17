@@ -1,0 +1,1 @@
+ALTER TABLE "autoproduksi_formulas" ADD COLUMN "yield_quantity" numeric(18, 4) DEFAULT '1' NOT NULL;

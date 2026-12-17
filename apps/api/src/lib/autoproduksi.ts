@@ -70,6 +70,18 @@ export function buildProductionDescription(formula: Pick<Formula, "finishedGoodI
   return productName ? `${AUTOPRODUKSI_DESCRIPTION} - ${productName}` : AUTOPRODUKSI_DESCRIPTION;
 }
 
+/**
+ * § Fase 240 — takaran Bahan Baku adalah untuk SATU resep yang menghasilkan `yieldQuantity` unit Barang Jadi.
+ * Kebutuhan = takaran × (qty produksi ÷ hasil per resep), dibulatkan 4 desimal (sama dengan kolom takaran).
+ * Hasil per resep = 1 (default / formula lama) → hitungan lama persis, tanpa pembulatan tambahan.
+ */
+export function scaleRawMaterialQuantity(itemQuantity: string | number, producedQty: number, yieldQuantity: string | number | null | undefined): number {
+  const perRecipe = Number(itemQuantity);
+  const yieldQty = Number(yieldQuantity);
+  if (!Number.isFinite(yieldQty) || yieldQty <= 0 || yieldQty === 1) return perRecipe * producedQty;
+  return Math.round((perRecipe * producedQty * 1e4) / yieldQty) / 1e4;
+}
+
 export function buildProductionEntryPayload(formula: Formula, formulaItems: FormulaItem[], entry: ProductionEntryInput): Record<string, unknown> {
   const producedQty = Number(entry.producedQty);
 
@@ -85,10 +97,11 @@ export function buildProductionEntryPayload(formula: Formula, formulaItems: Form
     // qty produksi yang diinput user, § alur dikonfirmasi user: "ketika
     // kita input bolu, secara otomatis akan mengurangi telur dan tepung
     // sesuai kebutuhan yang diproduksi".
-    quantity: Number(item.quantity) * producedQty,
+    quantity: scaleRawMaterialQuantity(item.quantity, producedQty, formula.yieldQuantity),
     itemAdjustmentType: "ADJUSTMENT_OUT" satisfies ItemAdjustmentType,
     detailNotes: DETAIL_NOTE_RAW_MATERIAL,
-    ...(entry.rawMaterialWarehouseName ? { warehouseName: entry.rawMaterialWarehouseName } : {}),
+    // § Fase 241 — prioritas gudang bahan: gudang pada bahan di Formula → Gudang Bahan Baku Input Produksi (sudah berisi Default settings bila kosong, `applyContextDefaults`).
+    ...((item.warehouseName?.trim() || entry.rawMaterialWarehouseName) ? { warehouseName: item.warehouseName?.trim() || entry.rawMaterialWarehouseName } : {}),
     ...(entry.projectNo ? { projectNo: entry.projectNo } : {}),
     ...(entry.departmentName ? { departmentName: entry.departmentName } : {}),
   }));

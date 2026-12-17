@@ -488,3 +488,68 @@ describe("Fase 234 — label pembeda di Notes baris SO (cadangan Atribut Tambaha
     expect(resolveSalesOrderDetailId([byNotes[0]!], "LUREN.SH.034", "SO-1", undefined, undefined)).toBe(206);
   });
 });
+
+describe("Fase 239 — label pembeda kedua: ITEM: Custom Character 5 ↔ Custom Character 5 baris SO", () => {
+  // Data NYATA SO `TES EKA` di Accurate dev (2026-12-17): 2 baris UJIDIV-001, charField5 "Week 1"/"Week 2", charField1 & detailNotes kosong.
+  const tesEka = [
+    { id: 400, itemNo: "UJIDIV-001", dataClassification5Name: null, charField1: null, charField5: "Week 1", detailNotes: null },
+    { id: 401, itemNo: "UJIDIV-001", dataClassification5Name: null, charField1: null, charField5: "Week 2", detailNotes: null },
+  ];
+
+  test("ITEM: Custom Character 5 saja (tanpa Item Notes) → baris SO yang tepat; tak peka huruf besar/kecil & spasi", () => {
+    expect(resolveSalesOrderDetailId(tesEka, "UJIDIV-001", "TES EKA", undefined, undefined, "Week 1")).toBe(400);
+    expect(resolveSalesOrderDetailId(tesEka, "UJIDIV-001", "TES EKA", undefined, undefined, "  week   2 ")).toBe(401);
+  });
+
+  test("tanpa Item Notes & tanpa Custom Character 5 → pesan menawarkan kolom ITEM: Custom Character 5 beserta pilihannya", () => {
+    expect(() => resolveSalesOrderDetailId(tesEka, "UJIDIV-001", "TES EKA", undefined, undefined, undefined)).toThrow(/ITEM: Custom Character 5.*Week 1, Week 2/);
+  });
+
+  test("nilai tak ada di SO → 'tidak ditemukan' + pilihan yang valid (tidak menebak)", () => {
+    expect(() => resolveSalesOrderDetailId(tesEka, "UJIDIV-001", "TES EKA", undefined, undefined, "Week 9")).toThrow(/ITEM: Custom Character 5 "Week 9" tidak ditemukan.*Week 1, Week 2/);
+  });
+
+  test("keduanya diisi: Item Notes sama di 2 baris, Custom Character 5 yang membedakan", () => {
+    const both = [
+      { id: 1, itemNo: "X", dataClassification5Name: null, charField1: "A", charField5: "Week 1" },
+      { id: 2, itemNo: "X", dataClassification5Name: null, charField1: "A", charField5: "Week 2" },
+    ];
+    expect(resolveSalesOrderDetailId(both, "X", "SO-1", undefined, "A", "Week 2")).toBe(2);
+    expect(() => resolveSalesOrderDetailId(both, "X", "SO-1", undefined, "A", undefined)).toThrow(/masih ambigu/);
+  });
+
+  test("Item Notes berisi teks bebas (bukan label SO) + Custom Character 5 sebagai kunci → tetap ketemu lewat Custom Character 5", () => {
+    expect(resolveSalesOrderDetailId(tesEka, "UJIDIV-001", "TES EKA", undefined, "kirim pagi", "Week 2")).toBe(401);
+  });
+
+  test("KOMPATIBILITAS: client lama pakai Item Notes ↔ Atribut Tambahan 1, Custom Character 5 di DO tidak ada hubungannya → tetap lewat Item Notes (tidak jadi gagal)", () => {
+    const lama = [
+      { id: 10, itemNo: "Y", dataClassification5Name: null, charField1: "Week 1", charField5: "XYZ" },
+      { id: 11, itemNo: "Y", dataClassification5Name: null, charField1: "Week 2", charField5: "QRS" },
+    ];
+    expect(resolveSalesOrderDetailId(lama, "Y", "SO-1", undefined, "Week 2", "atribut-lain")).toBe(11);
+  });
+
+  test("KOMPATIBILITAS: SO tanpa Custom Character 5 sama sekali → isian Custom Character 5 diabaikan, pesan galat lama tidak berubah", () => {
+    const tanpa = [
+      { id: 20, itemNo: "Z", dataClassification5Name: null, charField1: null, charField5: null, detailNotes: null },
+      { id: 21, itemNo: "Z", dataClassification5Name: null, charField1: null, charField5: null, detailNotes: null },
+    ];
+    expect(() => resolveSalesOrderDetailId(tanpa, "Z", "SO-1", undefined, undefined, "Week 1")).toThrow(/tidak punya label pembeda yang terbaca/);
+  });
+
+  test("Item No unik di SO → langsung, Custom Character 5 tidak dilihat", () => {
+    expect(resolveSalesOrderDetailId([tesEka[0]!], "UJIDIV-001", "TES EKA", undefined, undefined, "apa saja")).toBe(400);
+  });
+
+  test("alur payload (mirror Excel contoh): 2 baris UJIDIV-001, Item Notes kosong, ITEM: Custom Character 5 = Week 1 / Week 2 → tiap baris tertaut ke baris SO-nya", async () => {
+    const payload = {
+      detailItem: [
+        { itemNo: "UJIDIV-001", quantity: 10, salesOrderNumber: "TES EKA", charField5: "Week 1" },
+        { itemNo: "UJIDIV-001", quantity: 5, salesOrderNumber: "TES EKA", charField5: "Week 2" },
+      ],
+    } as Record<string, unknown>;
+    await resolveSalesOrderDetailIdsInPayload(payload, async () => tesEka);
+    expect((payload.detailItem as { salesOrderDetailId: number }[]).map((i) => i.salesOrderDetailId)).toEqual([400, 401]);
+  });
+});

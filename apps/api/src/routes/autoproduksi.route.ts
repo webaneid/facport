@@ -58,6 +58,8 @@ const formulaItemSchema = t.Object({
   itemUnitName: t.String({ minLength: 1, maxLength: 50 }),
   itemName: t.Optional(t.String({ maxLength: 255 })),
   quantity: t.Number({ exclusiveMinimum: 0 }),
+  // § Fase 241 — Gudang pengambilan bahan ini (opsional; kosong = pakai gudang Input Produksi / Default).
+  warehouseName: t.Optional(t.String({ maxLength: 100 })),
 });
 
 // § Fase 168 (diminta client) — Cabang/Gudang Barang Jadi/Nomor Project/
@@ -70,6 +72,8 @@ const formulaBodySchema = t.Object({
   finishedGoodItemUnitName: t.String({ minLength: 1, maxLength: 50 }),
   finishedGoodItemName: t.Optional(t.String({ maxLength: 255 })),
   standardCost: t.Optional(t.Number({ minimum: 0 })),
+  // § Fase 240 — Hasil per Resep (jumlah Barang Jadi per satu resep); kosong = 1.
+  yieldQuantity: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 99999999 })),
   adjustmentAccountNo: t.String({ minLength: 1, maxLength: 50 }),
   adjustmentAccountName: t.Optional(t.String({ maxLength: 255 })),
   isActive: t.Optional(t.Boolean()),
@@ -204,6 +208,7 @@ export const autoproduksiRoute = new Elysia()
             finishedGoodItemUnitName: body.finishedGoodItemUnitName,
             finishedGoodItemName: body.finishedGoodItemName ?? null,
             standardCost: body.standardCost !== undefined ? String(body.standardCost) : null,
+            yieldQuantity: String(body.yieldQuantity ?? 1),
             adjustmentAccountNo: body.adjustmentAccountNo,
             adjustmentAccountName: body.adjustmentAccountName ?? null,
             isActive: body.isActive ?? true,
@@ -216,6 +221,7 @@ export const autoproduksiRoute = new Elysia()
             itemUnitName: item.itemUnitName,
             itemName: item.itemName ?? null,
             quantity: String(item.quantity),
+            warehouseName: item.warehouseName?.trim() || null,
             sortOrder: index,
           })),
         );
@@ -265,6 +271,7 @@ export const autoproduksiRoute = new Elysia()
             finishedGoodItemUnitName: body.finishedGoodItemUnitName,
             finishedGoodItemName: body.finishedGoodItemName ?? null,
             standardCost: body.standardCost !== undefined ? String(body.standardCost) : null,
+            yieldQuantity: String(body.yieldQuantity ?? 1),
             adjustmentAccountNo: body.adjustmentAccountNo,
             adjustmentAccountName: body.adjustmentAccountName ?? null,
             ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
@@ -282,6 +289,7 @@ export const autoproduksiRoute = new Elysia()
             itemUnitName: item.itemUnitName,
             itemName: item.itemName ?? null,
             quantity: String(item.quantity),
+            warehouseName: item.warehouseName?.trim() || null,
             sortOrder: index,
           })),
         );

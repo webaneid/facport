@@ -6,6 +6,7 @@ import {
   autoproduksiFormulaRowError,
   validateAutoproduksiFormulaGroup,
   buildAutoproduksiFormulaRecord,
+  parseYield,
   type ImportRowRecord,
 } from "./autoproduksi-formula.mapping";
 
@@ -220,5 +221,45 @@ describe("Status Formula (Fase 193)", () => {
   test("Status di baris BB diabaikan (hanya BJ yang menentukan)", () => {
     const bbNon = { ...bb, rawData: { ...bb.rawData, Status: "Nonaktif" } };
     expect(buildAutoproduksiFormulaRecord({ groupKey: "Roti", rows: [bbNon, bj("Aktif")] }, mapping).isActive).toBe(true);
+  });
+});
+
+// § Fase 240 — kolom opsional "Hasil per Resep" (baris BJ)
+describe("Fase 240 — Hasil per Resep di Import Formula", () => {
+  const cm = { ...columnMapping, "Hasil per Resep": "yieldQuantity" };
+  const bj = (extra: Record<string, unknown>) => ({ "Tipe Barang": "BJ", "Nomor Item": 1, "Nama Unit": "Pcs", ...extra });
+  test("kolom kosong / tidak ada → 1 (perilaku lama)", () => {
+    const group = { groupKey: "R", rows: [{ id: "a", rawData: bj({}) }, { id: "b", rawData: { "Tipe Barang": "BB", "Nomor Item": 2, Jumlah: 1, "Nama Unit": "Kg" } }] };
+    expect(buildAutoproduksiFormulaRecord(group, cm).yieldQuantity).toBe("1");
+    expect(buildAutoproduksiFormulaRecord(group, columnMapping).yieldQuantity).toBe("1");
+  });
+  test("diisi 120 atau '120,5' → dibaca; ≤0 / teks / terlalu besar → galat", () => {
+    const group = { groupKey: "R", rows: [{ id: "a", rawData: bj({ "Hasil per Resep": 120 }) }] };
+    expect(buildAutoproduksiFormulaRecord(group, cm).yieldQuantity).toBe("120");
+    expect(parseYield("120,5")).toBe(120.5);
+    for (const bad of [0, -1, "abc", 1e12]) expect(autoproduksiFormulaRowError(bj({ "Hasil per Resep": bad }), cm)).toContain("yieldQuantity");
+    expect(autoproduksiFormulaRowError(bj({ "Hasil per Resep": 120 }), cm)).not.toContain("yieldQuantity");
+    expect(autoproduksiFormulaRowError(bj({}), cm)).not.toContain("yieldQuantity");
+  });
+});
+
+// § Fase 241 — kolom "Gudang Bahan Baku" (baris BB)
+describe("Fase 241 — Gudang Bahan Baku di Import Formula", () => {
+  const cm = { ...columnMapping, "Gudang Bahan Baku": "warehouseName" };
+  const group = {
+    groupKey: "R",
+    rows: [
+      { id: "a", rawData: { "Tipe Barang": "BJ", "Nomor Item": 1, "Nama Unit": "Pcs", "Gudang Bahan Baku": "Diabaikan" } },
+      { id: "b", rawData: { "Tipe Barang": "BB", "Nomor Item": 2, Jumlah: 1, "Nama Unit": "Kg", "Gudang Bahan Baku": "  Gudang Tepung " } },
+      { id: "c", rawData: { "Tipe Barang": "BB", "Nomor Item": 3, Jumlah: 1, "Nama Unit": "Kg" } },
+    ],
+  };
+  test("diisi → dibaca per bahan (trim); kosong → null (jatuh ke gudang produksi/default); baris BJ diabaikan", () => {
+    const rec = buildAutoproduksiFormulaRecord(group, cm);
+    expect(rec.items.map((i) => i.warehouseName)).toEqual(["Gudang Tepung", null]);
+  });
+  test("lebih dari 100 karakter ditolak", () => {
+    const row = { "Tipe Barang": "BB", "Nomor Item": 2, Jumlah: 1, "Nama Unit": "Kg", "Gudang Bahan Baku": "x".repeat(101) };
+    expect(autoproduksiFormulaRowError(row, cm)).toContain("warehouseName");
   });
 });

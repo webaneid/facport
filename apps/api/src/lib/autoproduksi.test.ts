@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { buildProductionEntryPayload, formatTransDateForAccurate, applyContextDefaults, requiresStandardCost, type ContextDefaults } from "./autoproduksi";
+import { buildProductionEntryPayload, scaleRawMaterialQuantity, formatTransDateForAccurate, applyContextDefaults, requiresStandardCost, type ContextDefaults } from "./autoproduksi";
 import type { autoproduksiFormulas, autoproduksiFormulaItems, autoproduksiProductionEntries } from "../db/schema";
 
 // § Fase 159 — kasus contoh dari simulasi client (Autoproduksi.xlsx):
@@ -25,6 +25,7 @@ const baseFormula: Formula = {
   finishedGoodItemUnitName: "Loyang",
   finishedGoodItemName: null,
   standardCost: "20000",
+  yieldQuantity: "1",
   adjustmentAccountNo: "11078",
   adjustmentAccountName: null,
   isActive: true,
@@ -33,8 +34,8 @@ const baseFormula: Formula = {
 };
 
 const formulaItems: FormulaItem[] = [
-  { id: "fi-1", formulaId: "formula-1", itemNo: "100012", itemUnitName: "KG", itemName: null, quantity: "0.5", sortOrder: 0 },
-  { id: "fi-2", formulaId: "formula-1", itemNo: "100013", itemUnitName: "KG", itemName: null, quantity: "0.5", sortOrder: 1 },
+  { id: "fi-1", formulaId: "formula-1", itemNo: "100012", itemUnitName: "KG", itemName: null, quantity: "0.5", warehouseName: null, sortOrder: 0 },
+  { id: "fi-2", formulaId: "formula-1", itemNo: "100013", itemUnitName: "KG", itemName: null, quantity: "0.5", warehouseName: null, sortOrder: 1 },
 ];
 
 const baseEntry: ProductionEntry = {
@@ -218,5 +219,51 @@ describe("applyContextDefaults", () => {
 
   test("field lain di entry tidak tersentuh", () => {
     expect(applyContextDefaults({ ...empty, projectNo: "PRJ-1" }, defaults).projectNo).toBe("PRJ-1");
+  });
+});
+
+// § Fase 240 — Hasil per Resep: takaran Bahan Baku untuk SATU resep yang menghasilkan N unit.
+describe("Fase 240 — hasil per resep", () => {
+  test("hasil per resep 1 (formula lama): takaran × qty produksi, tidak berubah", () => {
+    expect(scaleRawMaterialQuantity("0.5", 10, "1")).toBe(5);
+    expect(scaleRawMaterialQuantity("0.2", 3, "1.0000")).toBeCloseTo(0.6, 10);
+  });
+  test("resep 120 bluder: 24 kg tepung → produksi 120 = 24, produksi 60 = 12", () => {
+    expect(scaleRawMaterialQuantity("24", 120, "120")).toBe(24);
+    expect(scaleRawMaterialQuantity("24", 60, "120")).toBe(12);
+    expect(scaleRawMaterialQuantity("24", 240, "120")).toBe(48);
+  });
+  test("tidak habis dibagi: dibulatkan 4 desimal (24 kg, produksi 7 dari 120 = 1,4)", () => {
+    expect(scaleRawMaterialQuantity("24", 7, "120")).toBe(1.4);
+    expect(scaleRawMaterialQuantity("1", 1, "3")).toBe(0.3333);
+  });
+  test("nilai hasil tidak valid → diperlakukan 1 (tidak membagi nol)", () => {
+    expect(scaleRawMaterialQuantity("2", 5, "0")).toBe(10);
+    expect(scaleRawMaterialQuantity("2", 5, null)).toBe(10);
+  });
+  test("payload: Bahan Baku diskalakan, Barang Jadi tetap qty produksi", () => {
+    const payload = buildProductionEntryPayload({ ...baseFormula, yieldQuantity: "120" }, [{ ...formulaItems[0]!, quantity: "24" }], { ...baseEntry, producedQty: "60" });
+    const lines = payload.detailItem as { itemNo: string; quantity: number }[];
+    expect(lines.find((l) => l.itemNo === "100012")!.quantity).toBe(12);
+    expect(lines.find((l) => l.itemNo === "100011")!.quantity).toBe(60);
+  });
+});
+
+// § Fase 241 — gudang per bahan di Formula
+describe("Fase 241 — gudang Bahan Baku per bahan", () => {
+  const items: FormulaItem[] = [
+    { ...formulaItems[0]!, itemNo: "B1", warehouseName: "Gudang Tepung" },
+    { ...formulaItems[1]!, itemNo: "B2", warehouseName: null },
+    { ...formulaItems[1]!, id: "fi-3", itemNo: "B3", warehouseName: "   " },
+  ];
+  const wh = (entry: Partial<ProductionEntry>) => {
+    const lines = buildProductionEntryPayload(baseFormula, items, { ...baseEntry, ...entry }).detailItem as { itemNo: string; warehouseName?: string }[];
+    return Object.fromEntries(["B1", "B2", "B3"].map((n) => [n, lines.find((l) => l.itemNo === n)!.warehouseName]));
+  };
+  test("gudang di Formula menang atas gudang Input Produksi; kosong/spasi → gudang Input Produksi", () => {
+    expect(wh({ rawMaterialWarehouseName: "Gudang Utama" })).toEqual({ B1: "Gudang Tepung", B2: "Gudang Utama", B3: "Gudang Utama" });
+  });
+  test("tanpa gudang Input Produksi (Default sudah dilebur sebelumnya): bahan tanpa gudang tidak mengirim warehouseName", () => {
+    expect(wh({ rawMaterialWarehouseName: null })).toEqual({ B1: "Gudang Tepung", B2: undefined, B3: undefined });
   });
 });
