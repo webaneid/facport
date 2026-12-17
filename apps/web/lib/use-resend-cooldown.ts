@@ -16,17 +16,17 @@ export function useResendCooldown(email: string | null) {
   const [remainingMs, setRemainingMs] = useState(0);
 
   useEffect(() => {
-    if (!email) {
-      setRemainingMs(0);
-      return;
-    }
+    if (!email) return;
     const tick = () => {
       const until = Number(window.localStorage.getItem(keyOf(email)) ?? 0);
       setRemainingMs(Math.max(0, until - Date.now()));
     };
-    tick();
+    const first = setTimeout(tick, 0); // tidak setState sinkron di dalam effect
     const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [email]);
 
   const start = useCallback(() => {
@@ -36,5 +36,5 @@ export function useResendCooldown(email: string | null) {
     setRemainingMs(RESEND_COOLDOWN_MS);
   }, [email]);
 
-  return { remainingMs, start };
+  return { remainingMs: email ? remainingMs : 0, start };
 }

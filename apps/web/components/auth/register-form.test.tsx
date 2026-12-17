@@ -1,4 +1,4 @@
-import { describe, test, expect, mock } from "bun:test";
+import { describe, test, expect, mock, beforeEach } from "bun:test";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -33,6 +33,9 @@ async function fillAndSubmit({ withContact = true }: { withContact?: boolean } =
   return user;
 }
 
+// § Fase 243 — jeda kirim ulang disimpan di localStorage per email; dibersihkan supaya tidak bocor antar tes.
+beforeEach(() => window.localStorage.clear());
+
 describe("RegisterForm — email sudah terdaftar", () => {
   test("409 USER_ALREADY_EXISTS → pesan 'sudah terdaftar' + tautan Masuk & Lupa password (bukan 'internal server error'), bukan layar 'berhasil'", async () => {
     signUpEmail.mockResolvedValueOnce({ error: { status: 409, code: "USER_ALREADY_EXISTS", message: "Email ini sudah terdaftar." } });
@@ -52,7 +55,9 @@ describe("RegisterForm — email sudah terdaftar", () => {
     await user.click(await screen.findByRole("button", { name: "Kirim ulang email verifikasi" }));
     await waitFor(() => expect(sendVerificationEmail).toHaveBeenCalled());
     expect(sendVerificationEmail.mock.calls[0]![0]).toMatchObject({ email: "budi@test.local" });
-    expect(await screen.findByText(/link verifikasi baru sudah dikirim/)).toBeTruthy();
+    expect(await screen.findByText(/permintaan kirim ulang sudah diterima/)).toBeTruthy();
+    expect(screen.getByText(/folder Spam, Promosi\/Updates, atau karantina email kantor/)).toBeTruthy();
+    expect((await screen.findByRole("button", { name: /Kirim ulang tersedia dalam 10:0\d/ })).hasAttribute("disabled")).toBe(true);
   });
 
   test("error lain tetap tampil sebagai teks error biasa; sukses tetap layar 'Pendaftaran berhasil'", async () => {
