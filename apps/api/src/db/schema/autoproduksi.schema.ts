@@ -62,6 +62,8 @@ export const autoproduksiFormulas = pgTable(
     // § contoh client: "Nilai dimasukan manual" — standard cost DIISI USER
     // (bukan hitung otomatis dari harga beli Accurate, itu enhancement
     // lanjutan di luar scope Fase 1, § komentar atas file ini).
+    // § Fase 240 — "Hasil per Resep": jumlah Barang Jadi yang dihasilkan SATU kali resep (default 1 = perilaku lama, takaran Bahan Baku per 1 unit). Takaran Bahan Baku = untuk seluruh resep ini; Input Produksi menskalakan takaran × (qty produksi ÷ hasil per resep). Harga Standar (standardCost) TETAP per 1 unit Barang Jadi.
+    yieldQuantity: numeric("yield_quantity", { precision: 18, scale: 4 }).default("1").notNull(),
     standardCost: numeric("standard_cost", { precision: 18, scale: 2 }),
     adjustmentAccountNo: varchar("adjustment_account_no", { length: 50 }).notNull(), // "Akun Perantara" / adjustmentAccountNo API
     // § Fase 163 — nama Akun Perantara hasil live-search, sama pola di atas.

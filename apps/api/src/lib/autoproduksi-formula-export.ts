@@ -14,6 +14,7 @@ export type FormulaExportInput = {
   finishedGoodItemName: string | null;
   finishedGoodItemUnitName: string;
   standardCost: string | null;
+  yieldQuantity?: string | null;
   adjustmentAccountNo: string;
   isActive: boolean;
   items: { itemNo: string; itemName: string | null; itemUnitName: string; quantity: string; sortOrder: number }[];
@@ -39,6 +40,7 @@ export function buildFormulaExportRows(formulas: FormulaExportInput[]): FormulaE
       Jumlah: "",
       "Nama Unit": f.finishedGoodItemUnitName,
       "Unit Cost": num(f.standardCost),
+      "Hasil per Resep": num(f.yieldQuantity ?? null),
     });
     for (const item of [...f.items].sort((a, b) => a.sortOrder - b.sortOrder)) {
       rows.push({
@@ -49,6 +51,7 @@ export function buildFormulaExportRows(formulas: FormulaExportInput[]): FormulaE
         Jumlah: num(item.quantity),
         "Nama Unit": item.itemUnitName,
         "Unit Cost": "",
+        "Hasil per Resep": "",
       });
     }
   }

@@ -286,6 +286,7 @@
 | 235  | Pemulihan batch Batal Import yang macet di `cancelling` (4 jalur penyebab; pemulih saat worker mulai + tiap 10 menit; handler mengembalikan status) — butir terbuka sejak 2026-11-26 | Done, LIVE v2.57.0 (2026-12-12); terbukti di DB dev | - | `docs/phases/phase-235-pemulihan-batch-cancelling-macet.md` |
 | 236  | Retry menolak batch yang sedang diproses/dibatalkan di SEMUA 26 modul (BATCH_BUSY, klaim status atomik) — 23 modul tak punya guard sama sekali (butir terbuka sejak audit 2026-09-27/12-01) | Done, LIVE v2.57.0 (2026-12-12); terbukti di DB dev | - | `docs/phases/phase-236-batch-busy-retry-semua-modul.md` |
 | 237  | Import Pembayaran Gaji / Slip Gaji (employee-payment, Accurate Pencatatan Gaji) — template dirancang kita; endpoint terbukti ada (403 scope), pembuktian dev dulu | Planned | `docs/architecture/architecture-payroll-slip.md` | `docs/phases/phase-237-import-pembayaran-gaji-slip-gaji.md` |
+| 240  | AutoProduksi: Hasil per Resep — 1 Formula untuk batch (mis. 120 unit), kolom opsional default 1, Harga Standar tetap per 1 unit | Done 2026-12-17 (di develop, belum dirilis) | `docs/architecture/architecture-autoproduksi.md` § Fase 240 | `docs/phases/phase-240-autoproduksi-hasil-per-resep.md` |
 | —    | Riset API slip gaji / Pencatatan Gaji Accurate (belum ada API; menunggu client) | Riset: endpoint employee-payment TERBUKTI ADA (403 scope); menunggu keputusan uji dev | `docs/architecture/architecture-payroll-research.md` | — |
 
 **Status legend:** `Not Started` → `Planned` → `In Progress` → `Done`

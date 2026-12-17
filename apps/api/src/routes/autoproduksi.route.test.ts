@@ -101,6 +101,24 @@ describe("POST /autoproduksi/formulas", () => {
     expect(items).toHaveLength(2);
   });
 
+  // § Fase 240 — Hasil per Resep
+  test("hasil per resep: default 1, tersimpan 120, 0/negatif ditolak, PUT mengubah", async () => {
+    const owner = await createProvisionedUser(`ap-formula-yield-${runId}@test.local`);
+    const send = (method: string, url: string, body: unknown) =>
+      testApp.handle(new Request(`http://localhost${url}`, { method, headers: { cookie: owner.cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+    const def = await send("POST", "/autoproduksi/formulas", { ...validFormulaBody, name: "Yield default" });
+    expect(def.status).toBe(200);
+    expect(Number(((await def.json()) as { formula: { yieldQuantity: string } }).formula.yieldQuantity)).toBe(1);
+    expect((await send("POST", "/autoproduksi/formulas", { ...validFormulaBody, name: "Yield nol", yieldQuantity: 0 })).status).toBe(422);
+    expect((await send("POST", "/autoproduksi/formulas", { ...validFormulaBody, name: "Yield minus", yieldQuantity: -5 })).status).toBe(422);
+    const batch = await send("POST", "/autoproduksi/formulas", { ...validFormulaBody, name: "Yield 120", yieldQuantity: 120 });
+    const { formula } = (await batch.json()) as { formula: { id: string; yieldQuantity: string } };
+    expect(Number(formula.yieldQuantity)).toBe(120);
+    expect((await send("PUT", `/autoproduksi/formulas/${formula.id}`, { ...validFormulaBody, name: "Yield 120", yieldQuantity: 60 })).status).toBe(200);
+    const [row] = await db.select().from(autoproduksiFormulas).where(eq(autoproduksiFormulas.id, formula.id));
+    expect(Number(row!.yieldQuantity)).toBe(60);
+  });
+
   // § Fase 220 — Formula hanya Barang Jadi (tanpa Bahan Baku)
   test("Formula TANPA bahan baku: 200 bila Harga Standar > 0 (0 baris item), 422 STANDARD_COST_REQUIRED bila kosong/0 (POST dan PUT)", async () => {
     const owner = await createProvisionedUser(`ap-formula-noitems-${runId}@test.local`);

@@ -35,6 +35,7 @@ const ACCURATE_FIELDS = [
   { value: "quantity", label: "Jumlah (wajib untuk baris BB)" },
   { value: "itemUnitName", label: "Nama Unit (wajib)" },
   { value: "unitCost", label: "Unit Cost (hanya baris BJ)" },
+  { value: "yieldQuantity", label: "Hasil per Resep (opsional, hanya baris BJ)" },
   { value: "status", label: "Status: Aktif/Nonaktif (baris BJ, opsional)" },
 ] as const;
 

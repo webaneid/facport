@@ -49,6 +49,7 @@ export async function processFormulaBatchRows(
             finishedGoodItemUnitName: record.finishedGoodItemUnitName,
             finishedGoodItemName: record.finishedGoodItemName,
             standardCost: record.standardCost,
+            yieldQuantity: record.yieldQuantity,
             adjustmentAccountNo: record.adjustmentAccountNo,
             isActive: record.isActive,
           })

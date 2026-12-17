@@ -74,6 +74,7 @@ export const autoproduksiFormulaMapping = {
     quantity: "quantity",
     itemUnitName: "itemUnitName",
     unitCost: "unitCost",
+    yieldQuantity: "yieldQuantity",
     status: "status",
   } as Record<string, string>,
   defaultColumnMap: {
@@ -85,6 +86,7 @@ export const autoproduksiFormulaMapping = {
     Jumlah: "quantity",
     "Nama Unit": "itemUnitName",
     "Unit Cost": "unitCost",
+    "Hasil per Resep": "yieldQuantity",
     Status: "status",
   } as Record<string, string>,
 };
@@ -156,6 +158,12 @@ function fieldLengthErrors(rawRow: Record<string, unknown>, columnMapping: Recor
   return errors;
 }
 
+/** Angka Hasil per Resep dari sel Excel: terima angka atau teks ("120", "120,5"); selain itu NaN. Batas atas sama dengan route (kolom numeric(18,4)). */
+export function parseYield(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(String(value).trim().replace(",", "."));
+  return Number.isFinite(n) && n <= 99999999 ? n : Number.NaN;
+}
+
 /** Validasi SATU baris: itemType tidak dikenali, (BB) quantity belum diisi, atau ADA field yang lebih panjang dari batas kolom DB. BJ tidak wajib quantity (takaran formula selalu PER 1 unit). */
 export function autoproduksiFormulaRowError(rawRow: Record<string, unknown>, columnMapping: Record<string, string>): string[] {
   const type = resolveAutoproduksiItemType(valueOf(rawRow, "itemType", columnMapping));
@@ -164,6 +172,11 @@ export function autoproduksiFormulaRowError(rawRow: Record<string, unknown>, col
   if (type === "BB" && valueOf(rawRow, "quantity", columnMapping) === undefined) errors.push("quantity");
   // Status hanya dibaca dari baris BJ — nilai asing di BB tidak mengganggu.
   if (type === "BJ" && resolveFormulaStatus(valueOf(rawRow, "status", columnMapping)) === null) errors.push("status");
+  // § Fase 240 — Hasil per Resep (opsional, hanya dibaca dari baris BJ): bila diisi harus angka > 0.
+  if (type === "BJ") {
+    const y = valueOf(rawRow, "yieldQuantity", columnMapping);
+    if (y !== undefined && !(parseYield(y) > 0)) errors.push("yieldQuantity");
+  }
   errors.push(...fieldLengthErrors(rawRow, columnMapping));
   return errors;
 }
@@ -193,6 +206,7 @@ export type AutoproduksiFormulaRecord = {
   finishedGoodItemUnitName: string;
   finishedGoodItemName: string | null;
   standardCost: string | null;
+  yieldQuantity: string;
   adjustmentAccountNo: string;
   isActive: boolean;
   items: {
@@ -221,6 +235,7 @@ export function buildAutoproduksiFormulaRecord(group: AutoproduksiFormulaGroup, 
     finishedGoodItemUnitName: textOf(bjRow, columnMapping, "itemUnitName") ?? "",
     finishedGoodItemName: textOf(bjRow, columnMapping, "itemName"),
     standardCost: textOf(bjRow, columnMapping, "unitCost"),
+    yieldQuantity: String(parseYield(valueOf(bjRow.rawData, "yieldQuantity", columnMapping) ?? 1)),
     adjustmentAccountNo: textOf(bjRow, columnMapping, "adjustmentAccountNo") ?? "",
     isActive: resolveFormulaStatus(valueOf(bjRow.rawData, "status", columnMapping)) ?? true,
     items: bbRows.map((row) => ({
