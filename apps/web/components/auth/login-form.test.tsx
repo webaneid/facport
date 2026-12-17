@@ -1,4 +1,4 @@
-import { describe, test, expect, mock } from "bun:test";
+import { describe, test, expect, mock, beforeEach } from "bun:test";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -24,6 +24,9 @@ mock.module("next/navigation", () => ({
 }));
 
 const { LoginForm } = await import("./login-form");
+
+// § Fase 243 — jeda kirim ulang disimpan di localStorage per email; dibersihkan supaya tidak bocor antar tes.
+beforeEach(() => window.localStorage.clear());
 
 describe("LoginForm", () => {
   test("submit dengan email/password valid — panggil authClient.signIn.email lalu redirect ke /", async () => {
@@ -116,7 +119,11 @@ describe("LoginForm", () => {
     expect(screen.queryByText("Email atau password salah.")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Kirim ulang email verifikasi" }));
     await waitFor(() => expect(sendVerificationEmail).toHaveBeenCalledWith(expect.objectContaining({ email: "riza@test.local" })));
-    expect(await screen.findByText(/Link verifikasi baru sudah dikirim/)).toBeInTheDocument();
+    expect(await screen.findByText(/Permintaan kirim ulang diterima/)).toBeInTheDocument();
+    // keterangan menunggu + cek spam/karantina, dan tombol terkunci dengan hitung mundur (Fase 243)
+    expect(screen.getByText(/folder Spam, Promosi\/Updates, atau karantina email kantor/)).toBeInTheDocument();
+    const locked = await screen.findByRole("button", { name: /Kirim ulang tersedia dalam 10:0\d/ });
+    expect(locked).toBeDisabled();
     expect(routerPush).not.toHaveBeenCalled();
   });
 
@@ -125,6 +132,8 @@ describe("LoginForm", () => {
     const user = await failLogin({ message: "x", status: 403, code: "EMAIL_NOT_VERIFIED" });
     await user.click(await screen.findByRole("button", { name: "Kirim ulang email verifikasi" }));
     expect(await screen.findByText(/Gagal mengirim ulang email verifikasi/)).toBeInTheDocument();
+    // gagal kirim → jeda TIDAK dimulai, tombol tetap bisa dicoba lagi
+    expect(screen.getByRole("button", { name: "Kirim ulang email verifikasi" })).not.toBeDisabled();
   });
 
   test("akun dinonaktifkan (403 ACCOUNT_DISABLED) → pesan jelas, bukan 'password salah'", async () => {
