@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCountdown, useResendCooldown } from "@/lib/use-resend-cooldown";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -69,6 +70,7 @@ function RegisterFormInner() {
   const [existingEmail, setExistingEmail] = useState<string | null>(null);
   const [resendInfo, setResendInfo] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const cooldown = useResendCooldown(existingEmail);
   // § Fase 189A, ADR-0044 — kontak AKUN (Nama Perusahaan/Telepon/WhatsApp) wajib diisi saat daftar email; divalidasi ulang di server (422 INVALID_CONTACT).
   const [contact, setContact] = useState<ContactValues>(EMPTY_CONTACT);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
@@ -105,23 +107,24 @@ function RegisterFormInner() {
   }
 
   async function handleResendVerification() {
-    if (!existingEmail) return;
+    if (!existingEmail || cooldown.remainingMs > 0) return;
     setResending(true);
     const redirect = searchParams.get("redirect");
     const callbackURL = typeof window !== "undefined" ? `${window.location.origin}${getSafeRedirect(redirect)}` : undefined;
     const { error: resendError } = await authClient.sendVerificationEmail({ email: existingEmail, callbackURL });
     setResending(false);
+    if (!resendError) cooldown.start();
     setResendInfo(
       resendError
         ? "Gagal mengirim ulang email verifikasi — coba lagi beberapa saat lagi."
-        : "Kalau email ini belum diverifikasi, link verifikasi baru sudah dikirim — cek inbox dan folder spam.",
+        : "Kalau email ini belum diverifikasi, permintaan kirim ulang sudah diterima. Email kadang butuh beberapa menit untuk sampai. Cek juga folder Spam, Promosi/Updates, atau karantina email kantor (kalau memakai email perusahaan). Kirim ulang tersedia lagi setelah 10 menit.",
     );
   }
 
   if (registered) {
     return (
       <p className="max-w-sm text-center text-sm text-muted-foreground">
-        Pendaftaran berhasil — cek email kamu untuk link verifikasi sebelum bisa login.
+        Pendaftaran berhasil — cek email kamu untuk link verifikasi sebelum bisa login. Email kadang butuh beberapa menit untuk sampai; cek juga folder Spam, Promosi/Updates, atau karantina email kantor.
       </p>
     );
   }
@@ -160,8 +163,8 @@ function RegisterFormInner() {
             <Link href="/forgot-password" className="font-medium underline">
               Lupa password?
             </Link>
-            <button type="button" onClick={handleResendVerification} disabled={resending} className="text-left font-medium underline disabled:opacity-50">
-              {resending ? "Mengirim..." : "Kirim ulang email verifikasi"}
+            <button type="button" onClick={handleResendVerification} disabled={resending || cooldown.remainingMs > 0} className="text-left font-medium underline disabled:opacity-50">
+              {resending ? "Mengirim..." : cooldown.remainingMs > 0 ? `Kirim ulang tersedia dalam ${formatCountdown(cooldown.remainingMs)}` : "Kirim ulang email verifikasi"}
             </button>
           </div>
           {resendInfo && <p className="text-xs">{resendInfo}</p>}

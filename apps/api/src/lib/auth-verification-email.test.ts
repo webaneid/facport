@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { db } from "./db";
 import { user as userTable } from "../db/schema";
+import { expireVerificationThrottle } from "./verification-email-throttle.test-helper";
 import { boss } from "./queue";
 
 // § Fase 194 — laporan client: klik link verifikasi dari email → mendarat di `api.facinstitute.id/` (404). Penyebab: login tanpa callbackURL mengirim ulang link
@@ -30,6 +31,7 @@ describe("email verifikasi tidak pernah mengarah kembali ke domain API", () => {
   test("login akun belum terverifikasi TANPA callbackURL (sendOnSignIn) → link berisi callbackURL absolut ke origin aplikasi", async () => {
     const email = `verif-signin-${runId}@test.local`;
     await post("/api/auth/sign-up/email", { email, password: "PasswordTest123!", name: "Verif Test" });
+    await expireVerificationThrottle(email); // Fase 243: jeda 10 menit dari email daftar dianggap lewat
     const urls = await captureVerificationUrls(() => post("/api/auth/sign-in/email", { email, password: "PasswordTest123!" }));
     expect(urls).toHaveLength(1);
     const callback = new URL(urls[0]!).searchParams.get("callbackURL")!;
@@ -50,6 +52,7 @@ describe("email verifikasi tidak pernah mengarah kembali ke domain API", () => {
   test("klik link hasil login (callback dinormalisasi) → akun terverifikasi dan redirect ke aplikasi, BUKAN ke domain API", async () => {
     const email = `verif-click-${runId}@test.local`;
     await post("/api/auth/sign-up/email", { email, password: "PasswordTest123!", name: "Verif Test 3" });
+    await expireVerificationThrottle(email);
     const [urlOnSignIn] = await captureVerificationUrls(() => post("/api/auth/sign-in/email", { email, password: "PasswordTest123!" }));
     const u = new URL(urlOnSignIn!);
     const res = await testApp.handle(new Request(`http://localhost${u.pathname}${u.search}`));

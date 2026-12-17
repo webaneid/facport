@@ -11,6 +11,7 @@ import { evictOldestSessionsIfOverLimit } from "./session-limit";
 import { linkGoogleSignupToPendingInvite } from "./member-seats";
 import { linkGoogleSignupToPendingTransfer } from "./ownership-transfer";
 import { normalizeVerificationUrl } from "./auth-verification-url";
+import { hasRecentVerificationEmail, VERIFICATION_EMAIL_SUBJECT } from "./verification-email-throttle";
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -60,9 +61,12 @@ export const auth = betterAuth({
       // § Fase 194 — callbackURL kosong/relatif ("/" bawaan Better Auth saat login tanpa callback) membuat pelanggan mendarat di domain API (404) setelah verifikasi.
       const url = normalizeVerificationUrl(rawUrl, env.APP_ORIGIN_PROD || "http://app.localhost:6209");
       await startQueue();
+      // § Fase 243 — jeda 10 menit per alamat: permintaan kirim ulang yang terlalu rapat TIDAK mengirim email baru (diam-diam; respons ke klien tetap sukses supaya
+      // tidak membocorkan apakah alamat terdaftar). Email pertama (daftar) tidak pernah terkena jeda karena belum ada email sebelumnya.
+      if (await hasRecentVerificationEmail(user.email)) return;
       await boss.send(JOBS.SEND_EMAIL, {
         to: user.email,
-        subject: "Verifikasi email Facport",
+        subject: VERIFICATION_EMAIL_SUBJECT,
         html: `<p>Klik link berikut untuk verifikasi email kamu:</p><p><a href="${url}">${url}</a></p>`,
       });
     },

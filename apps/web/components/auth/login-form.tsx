@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCountdown, useResendCooldown } from "@/lib/use-resend-cooldown";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -39,6 +40,7 @@ function LoginFormInner() {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resendInfo, setResendInfo] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const cooldown = useResendCooldown(unverifiedEmail);
   const {
     register,
     handleSubmit,
@@ -56,7 +58,7 @@ function LoginFormInner() {
       const failure = signInError as { status?: number; code?: string };
       if (failure.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(values.email);
-        setError("Email kamu belum diverifikasi. Kami sudah mengirim link verifikasi baru ke email kamu — cek inbox dan folder spam, lalu klik link-nya. Belum menerima? Kirim ulang di bawah ini.");
+        setError("Email kamu belum diverifikasi. Kami sudah mengirim link verifikasi baru ke email kamu — cek inbox dan folder spam, lalu klik link-nya. Email kadang butuh beberapa menit; cek juga folder Spam atau karantina. Belum menerima setelah 10 menit? Kirim ulang di bawah ini.");
       } else if (failure.code === "ACCOUNT_DISABLED") {
         setError("User Anda telah dinonaktifkan. Hubungi admin untuk mengaktifkannya kembali.");
       } else if (failure.status === 429 || failure.code === "TOO_MANY_REQUESTS") {
@@ -76,15 +78,16 @@ function LoginFormInner() {
   }
 
   async function handleResendVerification() {
-    if (!unverifiedEmail) return;
+    if (!unverifiedEmail || cooldown.remainingMs > 0) return;
     setResending(true);
     const callbackURL = typeof window !== "undefined" ? `${window.location.origin}${getSafeRedirect(searchParams.get("redirect"))}` : undefined;
     const { error: resendError } = await authClient.sendVerificationEmail({ email: unverifiedEmail, callbackURL });
     setResending(false);
+    if (!resendError) cooldown.start();
     setResendInfo(
       resendError
         ? "Gagal mengirim ulang email verifikasi — coba lagi beberapa saat lagi."
-        : "Link verifikasi baru sudah dikirim — cek inbox dan folder spam, lalu klik link-nya.",
+        : "Permintaan kirim ulang diterima. Email kadang butuh beberapa menit untuk sampai. Cek juga folder Spam, Promosi/Updates, atau karantina email kantor (kalau memakai email perusahaan). Kirim ulang tersedia lagi setelah 10 menit.",
     );
   }
 
@@ -111,8 +114,8 @@ function LoginFormInner() {
       )}
       {unverifiedEmail && (
         <div className="flex flex-col gap-1.5">
-          <Button type="button" variant="outline" loading={resending} onClick={handleResendVerification} className="w-full">
-            Kirim ulang email verifikasi
+          <Button type="button" variant="outline" loading={resending} disabled={cooldown.remainingMs > 0} onClick={handleResendVerification} className="w-full">
+            {cooldown.remainingMs > 0 ? `Kirim ulang tersedia dalam ${formatCountdown(cooldown.remainingMs)}` : "Kirim ulang email verifikasi"}
           </Button>
           {resendInfo && <p className="text-xs text-muted-foreground">{resendInfo}</p>}
         </div>

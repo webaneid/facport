@@ -288,6 +288,7 @@
 | 237  | Import Pembayaran Gaji / Slip Gaji (employee-payment, Accurate Pencatatan Gaji) — template dirancang kita; endpoint terbukti ada (403 scope), pembuktian dev dulu | Planned | `docs/architecture/architecture-payroll-slip.md` | `docs/phases/phase-237-import-pembayaran-gaji-slip-gaji.md` |
 | 240  | AutoProduksi: Hasil per Resep — 1 Formula untuk batch (mis. 120 unit), kolom opsional default 1, Harga Standar tetap per 1 unit | Done 2026-12-17 (di develop, belum dirilis) | `docs/architecture/architecture-autoproduksi.md` § Fase 240 | `docs/phases/phase-240-autoproduksi-hasil-per-resep.md` |
 | 241  | AutoProduksi: gudang Bahan Baku per cabang di Formula (1 formula banyak bahan, gudang beda per cabang) — rencana dicatat, menunggu konfirmasi Eka | Planned 2026-12-17 | `docs/phases/phase-241-autoproduksi-gudang-bahan-per-cabang.md` | `docs/phases/phase-241-autoproduksi-gudang-bahan-per-cabang.md` |
+| 243  | Jeda 10 menit kirim ulang email verifikasi (hemat kuota Resend) + keterangan cek spam/karantina | Done 2026-12-17 (di develop, belum dirilis) | `docs/phases/phase-243-jeda-kirim-ulang-email-verifikasi.md` | `docs/phases/phase-243-jeda-kirim-ulang-email-verifikasi.md` |
 | —    | Riset API slip gaji / Pencatatan Gaji Accurate (belum ada API; menunggu client) | Riset: endpoint employee-payment TERBUKTI ADA (403 scope); menunggu keputusan uji dev | `docs/architecture/architecture-payroll-research.md` | — |
 
 **Status legend:** `Not Started` → `Planned` → `In Progress` → `Done`
