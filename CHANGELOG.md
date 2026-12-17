@@ -1,3 +1,15 @@
+## 2.58.0 (2026-12-17)
+
+* chore: rilis Fase 239-243 (DO←SO Custom Character 5, AutoProduksi Hasil per Resep & gudang per bahan ([3676c73](https://github.com/webaneid/facport/commit/3676c73))
+* chore: rilis Fase 239-243 (perbaikan tes web gate Release) ([b249592](https://github.com/webaneid/facport/commit/b249592))
+* fix(web): tes form login/daftar mengikuti pesan & jeda kirim ulang Fase 243; hook jeda tidak setStat ([a9d3566](https://github.com/webaneid/facport/commit/a9d3566))
+* feat(api): DO←SO — kolom ITEM: Custom Character 5 sebagai label pembeda kedua selain Item Notes (Fas ([896b2ec](https://github.com/webaneid/facport/commit/896b2ec))
+* feat(auth): jeda 10 menit kirim ulang email verifikasi per alamat + keterangan cek spam/karantina (F ([1027fcc](https://github.com/webaneid/facport/commit/1027fcc))
+* feat(autoproduksi): gudang per Bahan Baku di Formula — form manual, Import/Export Excel, prioritas g ([b4304b5](https://github.com/webaneid/facport/commit/b4304b5))
+* feat(autoproduksi): Hasil per Resep — 1 Formula untuk batch (mis. 120 unit), kolom opsional default  ([f6f96d5](https://github.com/webaneid/facport/commit/f6f96d5))
+* docs: Fase 239 — opsi label pembeda untuk SI/modul lain ditunda sampai client minta ([b33e5f8](https://github.com/webaneid/facport/commit/b33e5f8))
+* docs: Fase 241 rencana gudang bahan baku per cabang (menunggu konfirmasi client) ([6e7b660](https://github.com/webaneid/facport/commit/6e7b660))
+
 ## <small>2.57.1 (2026-12-15)</small>
 
 * chore: rilis Fase 238 (detail batch admin berpaginasi, polling customer hemat, sendEmail tidak menel ([8634e78](https://github.com/webaneid/facport/commit/8634e78))
