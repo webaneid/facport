@@ -363,7 +363,7 @@ export function extractDataClassificationValues(rawRow: Record<string, unknown>,
 // keputusan/matching-nya yang ditest unit di sini). Dipanggil dari
 // `resolveSalesOrderDetailIds` (workers/index.ts) SETELAH fetch detail
 // Sales Order dari Accurate.
-export type SalesOrderDetailCandidate = { id: number; itemNo: string; dataClassification5Name: string | null; charField1?: string | null; detailNotes?: string | null };
+export type SalesOrderDetailCandidate = { id: number; itemNo: string; dataClassification5Name: string | null; charField1?: string | null; charField5?: string | null; detailNotes?: string | null };
 
 // Pembanding tidak peka huruf besar/kecil dan spasi berlebih.
 const norm = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
@@ -379,6 +379,7 @@ export function resolveSalesOrderDetailId(
   soNumber: string,
   week: string | undefined,
   notes?: string,
+  char5?: string,
 ): number {
   const byItemNo = candidates.filter((d) => norm(d.itemNo) === norm(itemNo));
 
@@ -389,6 +390,7 @@ export function resolveSalesOrderDetailId(
 
   const weekGiven = week !== undefined && week.trim() !== "";
   const notesGiven = notes !== undefined && notes.trim() !== "";
+  const char5Given = char5 !== undefined && char5.trim() !== "";
 
   // Label pembeda yang ADA di baris-baris SO itu (Atribut Tambahan 1 / CLS5) — ditampilkan di pesan supaya user tinggal menyalin yang benar.
   const distinct = (values: (string | null | undefined)[]) => [...new Set(values.filter((v): v is string => !!v && v.trim() !== "").map((v) => v.trim()))];
@@ -400,11 +402,19 @@ export function resolveSalesOrderDetailId(
   const labelSource = labelField === "charField1" ? "Atribut Tambahan 1 / Custom Character 1" : "Notes baris";
   const cls5Labels = distinct(byItemNo.map((d) => d.dataClassification5Name));
   const labelList = labels.length > 0 ? labels.join(", ") : null;
+  // § Fase 239 — label pembeda KEDUA: kolom "ITEM: Custom Character 5" di Excel DO ↔ Custom Character 5 (`charField5`) baris SO. Alternatif dari Item Notes; boleh diisi
+  // salah satu atau keduanya.
+  const char5Labels = distinct(byItemNo.map((d) => d.charField5));
+  const char5List = char5Labels.length > 0 ? char5Labels.join(", ") : null;
 
-  if (!weekGiven && !notesGiven) {
+  // Custom Character 5 di Excel hanya dianggap "diberikan" bila baris SO memang punya datanya — kalau tidak, pesan galat lama tetap berlaku persis seperti sebelum Fase 239.
+  if (!weekGiven && !notesGiven && !(char5Given && char5Labels.length > 0)) {
     // Pesan untuk user Excel: yang diisi adalah kolom "Item Notes" di file Delivery Order ini (bukan field "Atribut Tambahan 1" yang ada di Accurate).
+    const char5Hint = char5List ? `Atau isi kolom "ITEM: Custom Character 5" dengan salah satu: ${char5List}.` : "";
     const choice = labelList
-      ? `Isi kolom "Item Notes" pada baris ini dengan label pembeda baris Sales Order-nya (sama persis dengan ${labelSource} di Sales Order). Pilihan yang ada: ${labelList}.`
+      ? `Isi kolom "Item Notes" pada baris ini dengan label pembeda baris Sales Order-nya (sama persis dengan ${labelSource} di Sales Order). Pilihan yang ada: ${labelList}.${char5Hint ? ` ${char5Hint}` : ""}`
+      : char5List
+        ? `Isi kolom "ITEM: Custom Character 5" pada baris ini dengan label pembeda baris Sales Order-nya (sama persis dengan Custom Character 5 di Sales Order). Pilihan yang ada: ${char5List}.`
       : cls5Labels.length > 0
         ? `Isi kolom CLS5 pada baris ini dengan salah satu: ${cls5Labels.join(", ")}.`
         : `Baris-baris Sales Order itu tidak punya label pembeda yang terbaca — isi kolom "Sales Order Detail ID" secara manual.`;
@@ -418,13 +428,28 @@ export function resolveSalesOrderDetailId(
     pool = pool.filter((d) => d.dataClassification5Name !== null && norm(d.dataClassification5Name) === norm(week!));
     used.push(`CLS5 "${week!.trim()}"`);
   }
+  // § Fase 239 — Custom Character 5: menyaring bila baris SO memang punya datanya DAN nilainya cocok dengan SALAH SATU baris. Tidak ada yang cocok → diabaikan (bukan pemblokir:
+  // kolom itu juga dipakai client sebagai atribut DO biasa yang tak ada hubungannya dengan SO, jadi perilaku Item Notes lama tidak boleh berubah) dan dicatat untuk pesan galat.
+  let char5Unmatched = false;
+  if (char5Given && pool.some((d) => d.charField5 != null)) {
+    const matched = pool.filter((d) => d.charField5 != null && norm(d.charField5) === norm(char5!));
+    if (matched.length > 0) {
+      pool = matched;
+      used.push(`ITEM: Custom Character 5 "${char5!.trim()}"`);
+    } else {
+      char5Unmatched = true;
+    }
+  }
   if (notesGiven && pool.length !== 1) {
     pool = pool.filter((d) => d[labelField] != null && norm(d[labelField]!) === norm(notes!));
     used.push(`Item Notes "${notes!.trim()}"`);
   }
   if (pool.length !== 1) {
     const given = used.join(" & ") || "isian yang diberikan";
-    if (pool.length === 0) {
+    if (pool.length === 0 || (char5Unmatched && pool.length > 1 && !notesGiven)) {
+      if (char5Unmatched && (!notesGiven || !labelList)) {
+        throw new Error(`Barang "${itemNo}" dengan ITEM: Custom Character 5 "${char5!.trim()}" tidak ditemukan di Sales Order "${soNumber}". Pilihan yang ada (dari Custom Character 5 Sales Order): ${char5List} (huruf besar-kecil tidak masalah, tulisan harus sama).`);
+      }
       throw new Error(
         `Barang "${itemNo}" dengan ${given} tidak ditemukan di Sales Order "${soNumber}". ${labelList ? `Pilihan "Item Notes" yang ada (dari ${labelSource} Sales Order): ${labelList} (huruf besar-kecil tidak masalah, tulisan harus sama).` : "Baris-baris Sales Order itu tidak punya label pembeda yang terbaca — isi kolom \"Sales Order Detail ID\" secara manual."}`,
       );
@@ -462,6 +487,7 @@ export async function resolveSalesOrderDetailIdsInPayload(
       soNumber,
       item.dataClassification5Name as string | undefined,
       item.detailNotes as string | undefined,
+      item.charField5 === undefined || item.charField5 === null ? undefined : String(item.charField5),
     );
   }
 }

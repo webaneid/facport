@@ -218,3 +218,13 @@ Kolom Excel "Custom Character 1-10 / Custom Number 1-10 / Custom Date 1-2" (head
 
 ## Fase 234 (2026-12-12) — label pembeda cadangan di Notes baris SO
 Bila baris-baris SO ber-Item No kembar TIDAK punya Atribut Tambahan 1 sama sekali, Item Notes DO dicocokkan dengan Notes baris SO (`detailNotes`). Bila ada yang punya Atribut Tambahan 1, aturan Fase 171 berlaku apa adanya. Lihat `docs/phases/phase-234-do-label-pembeda-di-notes-so.md`.
+
+## Fase 239 (2026-12-17) — label pembeda kedua: `ITEM: Custom Character 5` ↔ Custom Character 5 baris SO
+Permintaan client: selain Item Notes, label pembeda baris SO ber-Item No kembar boleh diambil dari kolom Excel **`ITEM: Custom Character 5`** (dicocokkan dengan `charField5` baris SO). Boleh diisi salah satu atau keduanya. Terbukti pada SO `TES EKA` di Accurate dev: 2 baris `UJIDIV-001` dengan `charField5` = "Week 1" / "Week 2", `charField1` dan `detailNotes` kosong; field baca bernama sama dengan field tulis (`charField5`).
+**Aturan** (`resolveSalesOrderDetailId`, argumen ke-6 `char5`): CLS5 (bila SO punya) → Custom Character 5 → Item Notes; semua menyaring baris SO kandidat.
+- Custom Character 5 menyaring HANYA bila baris SO memang punya datanya DAN nilai Excel cocok dengan salah satu baris. Tidak cocok → diabaikan (bukan pemblokir) lalu dicatat untuk pesan galat. Alasan: kolom itu juga dipakai client sebagai atribut DO biasa yang tak berhubungan dengan SO; perilaku Item Notes (Fase 171/234) TIDAK boleh berubah. SO tanpa data Custom Character 5 sama sekali → isian itu dianggap tidak ada dan pesan galat lama tetap persis.
+- Cocok >1 baris → disaring lagi dengan Item Notes bila diisi; sisa ≠ 1 → gagal jelas, TIDAK menebak.
+- Item Notes berisi teks bebas (bukan label SO) + Custom Character 5 cocok tepat 1 baris → berhasil lewat Custom Character 5.
+- Pesan galat menawarkan kolom `ITEM: Custom Character 5` beserta pilihan nilainya ("Week 1, Week 2") saat SO memilikinya. Nilai tak ada di SO → "tidak ditemukan" + daftar pilihan.
+- Nilai Custom Character 5 tetap ikut dikirim sebagai atribut DO (Fase 212, `detailItem.charField5`); di sini ia hanya DITAMBAH fungsi kunci pencarian. Dokumen pelanggan tidak berubah ([[feedback_never_alter_customer_documents]]).
+Detail → `docs/phases/phase-239-do-label-pembeda-custom-character-5.md`.
