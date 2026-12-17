@@ -101,6 +101,8 @@ export const autoproduksiFormulaItems = pgTable(
     // `projectNo`/`departmentName`, SATU nilai berlaku ke SEMUA baris
     // Bahan Baku dalam 1x produksi — bukan per-item lagi, sesuai
     // permintaan client).
+    // § Fase 241 — Gudang pengambilan bahan ini (OPSIONAL, nama apa adanya seperti kolom gudang lain). Kosong → jatuh ke Gudang Bahan Baku Input Produksi, lalu Default settings (perilaku lama).
+    warehouseName: varchar("warehouse_name", { length: 100 }),
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (t) => [index("autoproduksi_formula_items_formula_idx").on(t.formulaId)],

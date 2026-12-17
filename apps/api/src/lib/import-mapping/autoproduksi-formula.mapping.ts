@@ -75,6 +75,7 @@ export const autoproduksiFormulaMapping = {
     itemUnitName: "itemUnitName",
     unitCost: "unitCost",
     yieldQuantity: "yieldQuantity",
+    warehouseName: "warehouseName",
     status: "status",
   } as Record<string, string>,
   defaultColumnMap: {
@@ -87,6 +88,7 @@ export const autoproduksiFormulaMapping = {
     "Nama Unit": "itemUnitName",
     "Unit Cost": "unitCost",
     "Hasil per Resep": "yieldQuantity",
+    "Gudang Bahan Baku": "warehouseName",
     Status: "status",
   } as Record<string, string>,
 };
@@ -147,6 +149,7 @@ const MAX_LENGTHS: Record<string, number> = {
   itemNo: 100,
   itemName: 255,
   itemUnitName: 50,
+  warehouseName: 100,
 };
 
 function fieldLengthErrors(rawRow: Record<string, unknown>, columnMapping: Record<string, string>): string[] {
@@ -214,6 +217,7 @@ export type AutoproduksiFormulaRecord = {
     itemUnitName: string;
     itemName: string | null;
     quantity: string;
+    warehouseName: string | null;
   }[];
 };
 
@@ -243,6 +247,7 @@ export function buildAutoproduksiFormulaRecord(group: AutoproduksiFormulaGroup, 
       itemUnitName: textOf(row, columnMapping, "itemUnitName") ?? "",
       itemName: textOf(row, columnMapping, "itemName"),
       quantity: textOf(row, columnMapping, "quantity") ?? "0",
+      warehouseName: textOf(row, columnMapping, "warehouseName") || null,
     })),
   };
 }

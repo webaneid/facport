@@ -1,0 +1,1 @@
+ALTER TABLE "autoproduksi_formula_items" ADD COLUMN "warehouse_name" varchar(100);

@@ -100,7 +100,8 @@ export function buildProductionEntryPayload(formula: Formula, formulaItems: Form
     quantity: scaleRawMaterialQuantity(item.quantity, producedQty, formula.yieldQuantity),
     itemAdjustmentType: "ADJUSTMENT_OUT" satisfies ItemAdjustmentType,
     detailNotes: DETAIL_NOTE_RAW_MATERIAL,
-    ...(entry.rawMaterialWarehouseName ? { warehouseName: entry.rawMaterialWarehouseName } : {}),
+    // § Fase 241 — prioritas gudang bahan: gudang pada bahan di Formula → Gudang Bahan Baku Input Produksi (sudah berisi Default settings bila kosong, `applyContextDefaults`).
+    ...((item.warehouseName?.trim() || entry.rawMaterialWarehouseName) ? { warehouseName: item.warehouseName?.trim() || entry.rawMaterialWarehouseName } : {}),
     ...(entry.projectNo ? { projectNo: entry.projectNo } : {}),
     ...(entry.departmentName ? { departmentName: entry.departmentName } : {}),
   }));

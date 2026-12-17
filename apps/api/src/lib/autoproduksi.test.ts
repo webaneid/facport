@@ -34,8 +34,8 @@ const baseFormula: Formula = {
 };
 
 const formulaItems: FormulaItem[] = [
-  { id: "fi-1", formulaId: "formula-1", itemNo: "100012", itemUnitName: "KG", itemName: null, quantity: "0.5", sortOrder: 0 },
-  { id: "fi-2", formulaId: "formula-1", itemNo: "100013", itemUnitName: "KG", itemName: null, quantity: "0.5", sortOrder: 1 },
+  { id: "fi-1", formulaId: "formula-1", itemNo: "100012", itemUnitName: "KG", itemName: null, quantity: "0.5", warehouseName: null, sortOrder: 0 },
+  { id: "fi-2", formulaId: "formula-1", itemNo: "100013", itemUnitName: "KG", itemName: null, quantity: "0.5", warehouseName: null, sortOrder: 1 },
 ];
 
 const baseEntry: ProductionEntry = {
@@ -246,5 +246,24 @@ describe("Fase 240 — hasil per resep", () => {
     const lines = payload.detailItem as { itemNo: string; quantity: number }[];
     expect(lines.find((l) => l.itemNo === "100012")!.quantity).toBe(12);
     expect(lines.find((l) => l.itemNo === "100011")!.quantity).toBe(60);
+  });
+});
+
+// § Fase 241 — gudang per bahan di Formula
+describe("Fase 241 — gudang Bahan Baku per bahan", () => {
+  const items: FormulaItem[] = [
+    { ...formulaItems[0]!, itemNo: "B1", warehouseName: "Gudang Tepung" },
+    { ...formulaItems[1]!, itemNo: "B2", warehouseName: null },
+    { ...formulaItems[1]!, id: "fi-3", itemNo: "B3", warehouseName: "   " },
+  ];
+  const wh = (entry: Partial<ProductionEntry>) => {
+    const lines = buildProductionEntryPayload(baseFormula, items, { ...baseEntry, ...entry }).detailItem as { itemNo: string; warehouseName?: string }[];
+    return Object.fromEntries(["B1", "B2", "B3"].map((n) => [n, lines.find((l) => l.itemNo === n)!.warehouseName]));
+  };
+  test("gudang di Formula menang atas gudang Input Produksi; kosong/spasi → gudang Input Produksi", () => {
+    expect(wh({ rawMaterialWarehouseName: "Gudang Utama" })).toEqual({ B1: "Gudang Tepung", B2: "Gudang Utama", B3: "Gudang Utama" });
+  });
+  test("tanpa gudang Input Produksi (Default sudah dilebur sebelumnya): bahan tanpa gudang tidak mengirim warehouseName", () => {
+    expect(wh({ rawMaterialWarehouseName: null })).toEqual({ B1: "Gudang Tepung", B2: undefined, B3: undefined });
   });
 });

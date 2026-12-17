@@ -61,6 +61,7 @@ export async function processFormulaBatchRows(
             itemUnitName: item.itemUnitName,
             itemName: item.itemName,
             quantity: item.quantity,
+            warehouseName: item.warehouseName,
             sortOrder: index,
           })),
         );

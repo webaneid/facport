@@ -58,6 +58,8 @@ const formulaItemSchema = t.Object({
   itemUnitName: t.String({ minLength: 1, maxLength: 50 }),
   itemName: t.Optional(t.String({ maxLength: 255 })),
   quantity: t.Number({ exclusiveMinimum: 0 }),
+  // § Fase 241 — Gudang pengambilan bahan ini (opsional; kosong = pakai gudang Input Produksi / Default).
+  warehouseName: t.Optional(t.String({ maxLength: 100 })),
 });
 
 // § Fase 168 (diminta client) — Cabang/Gudang Barang Jadi/Nomor Project/
@@ -219,6 +221,7 @@ export const autoproduksiRoute = new Elysia()
             itemUnitName: item.itemUnitName,
             itemName: item.itemName ?? null,
             quantity: String(item.quantity),
+            warehouseName: item.warehouseName?.trim() || null,
             sortOrder: index,
           })),
         );
@@ -286,6 +289,7 @@ export const autoproduksiRoute = new Elysia()
             itemUnitName: item.itemUnitName,
             itemName: item.itemName ?? null,
             quantity: String(item.quantity),
+            warehouseName: item.warehouseName?.trim() || null,
             sortOrder: index,
           })),
         );

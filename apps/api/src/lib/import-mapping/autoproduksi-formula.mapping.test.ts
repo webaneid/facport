@@ -242,3 +242,24 @@ describe("Fase 240 — Hasil per Resep di Import Formula", () => {
     expect(autoproduksiFormulaRowError(bj({}), cm)).not.toContain("yieldQuantity");
   });
 });
+
+// § Fase 241 — kolom "Gudang Bahan Baku" (baris BB)
+describe("Fase 241 — Gudang Bahan Baku di Import Formula", () => {
+  const cm = { ...columnMapping, "Gudang Bahan Baku": "warehouseName" };
+  const group = {
+    groupKey: "R",
+    rows: [
+      { id: "a", rawData: { "Tipe Barang": "BJ", "Nomor Item": 1, "Nama Unit": "Pcs", "Gudang Bahan Baku": "Diabaikan" } },
+      { id: "b", rawData: { "Tipe Barang": "BB", "Nomor Item": 2, Jumlah: 1, "Nama Unit": "Kg", "Gudang Bahan Baku": "  Gudang Tepung " } },
+      { id: "c", rawData: { "Tipe Barang": "BB", "Nomor Item": 3, Jumlah: 1, "Nama Unit": "Kg" } },
+    ],
+  };
+  test("diisi → dibaca per bahan (trim); kosong → null (jatuh ke gudang produksi/default); baris BJ diabaikan", () => {
+    const rec = buildAutoproduksiFormulaRecord(group, cm);
+    expect(rec.items.map((i) => i.warehouseName)).toEqual(["Gudang Tepung", null]);
+  });
+  test("lebih dari 100 karakter ditolak", () => {
+    const row = { "Tipe Barang": "BB", "Nomor Item": 2, Jumlah: 1, "Nama Unit": "Kg", "Gudang Bahan Baku": "x".repeat(101) };
+    expect(autoproduksiFormulaRowError(row, cm)).toContain("warehouseName");
+  });
+});

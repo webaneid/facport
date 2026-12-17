@@ -416,3 +416,8 @@ Riset: format field baca BENAR (lihat catatan terverifikasi di atas), jadi akar 
 - Excel Import/Export Formula: kolom OPSIONAL "Hasil per Resep" di baris BJ (kolom "Jumlah" BJ tetap diabaikan — file lama aman). Kosong = 1; diisi harus angka > 0 dan ≤ 99.999.999.
 - Form Formula: field "Hasil per Resep" (kosong = 1). API: `yieldQuantity` opsional di POST/PUT (> 0). Catatan: PUT tanpa field ini mengembalikan ke 1.
 - Formula lama TIDAK berubah. Dokumen Accurate yang dihasilkan tidak berubah bentuk, hanya angka kuantitas bahan.
+
+## Fase 241 — Gudang per Bahan Baku di Formula
+- Kolom `autoproduksi_formula_items.warehouse_name varchar(100)` nullable (migrasi `0059`). Opsional; formula lama tidak berubah.
+- Prioritas gudang bahan saat produksi: gudang bahan di Formula → Gudang Bahan Baku Input Produksi → Default settings → tidak dikirim (`buildProductionEntryPayload`, `lib/autoproduksi.ts`).
+- Excel Import/Export Formula: kolom "Gudang Bahan Baku" di baris BB. Detail & batas: `docs/phases/phase-241-autoproduksi-gudang-bahan-per-cabang.md`.

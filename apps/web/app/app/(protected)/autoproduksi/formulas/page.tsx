@@ -14,7 +14,8 @@ import { FormulaExportButton } from "@/components/autoproduksi/formula-export-bu
 import { DataTable, createDataTableColumns } from "@/components/ui/data-table";
 import { api, apiBaseUrl, activeDataUsahaHeaders } from "@/lib/api-client";
 import { filterFormulas, type FormulaStatusFilter } from "@/lib/filter-formulas";
-import { itemComboboxOptions } from "@/lib/accurate-combobox-options";
+import { itemComboboxOptions, warehouseComboboxOptions } from "@/lib/accurate-combobox-options";
+import { searchAccurateWarehouses, type AccurateWarehouseResult } from "@/lib/accurate-warehouse-search";
 import { useDebouncedCallback } from "@/lib/use-debounced-callback";
 import { parseQuantityInput } from "@/lib/parse-quantity";
 import { IntermediaryAccountFormDialog, type IntermediaryAccount } from "@/components/autoproduksi/intermediary-account-form-dialog";
@@ -63,7 +64,7 @@ type AccurateItemResult = { no: string; name: string; unitName: string; units?: 
 // (apa adanya, tanpa round-trip ke number tiap keystroke) menghilangkan
 // AKAR kedua masalah — konversi `Number(...)` cuma di 1 titik, pas kirim
 // ke server (§ `handleSave`).
-type FormulaItem = { itemNo: string; itemUnitName: string; itemName?: string; quantity: string };
+type FormulaItem = { itemNo: string; itemUnitName: string; itemName?: string; quantity: string; warehouseName?: string | null };
 type Formula = {
   id: string;
   formulaCode: string;
@@ -158,6 +159,8 @@ function FormulaFormDialog({ formulaId, onSaved }: { formulaId?: string; onSaved
   // dibagi bersama traffic Accurate lain). 350ms sama seperti default
   // `SearchForm` (§ ADR-0024) — konsisten timing debounce lintas project.
   const debouncedFinishedGoodSearch = useDebouncedCallback(async (q: string) => setFinishedGoodResults(handleSearchResult(await searchAccurateItems(q))), 350);
+  const [warehouseResults, setWarehouseResults] = useState<AccurateWarehouseResult[]>([]);
+  const debouncedWarehouseSearch = useDebouncedCallback(async (q: string) => setWarehouseResults(await searchAccurateWarehouses(q)), 350);
   const debouncedItemSearch = useDebouncedCallback(async (q: string) => setItemResults(handleSearchResult(await searchAccurateItems(q))), 350);
 
   async function openDialog() {
@@ -287,6 +290,7 @@ function FormulaFormDialog({ formulaId, onSaved }: { formulaId?: string; onSaved
         itemNo: item.itemNo.trim(),
         itemUnitName: item.itemUnitName.trim(),
         ...(item.itemName?.trim() ? { itemName: item.itemName.trim() } : {}),
+        ...(item.warehouseName?.trim() ? { warehouseName: item.warehouseName.trim() } : {}),
         quantity,
       })),
     };
@@ -373,7 +377,7 @@ function FormulaFormDialog({ formulaId, onSaved }: { formulaId?: string; onSaved
           <div className="flex flex-col gap-2 rounded-lg border border-border/60 p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-foreground">
-                Bahan Baku (opsional — takaran per 1 unit Barang Jadi, atau per Hasil per Resep bila diisi; kosongkan untuk Formula hanya Barang Jadi)
+                Bahan Baku (opsional — takaran per 1 unit Barang Jadi, atau per Hasil per Resep bila diisi; kosongkan untuk Formula hanya Barang Jadi). Gudang per bahan boleh dikosongkan: otomatis memakai Gudang Bahan Baku saat Input Produksi / Gudang Default.
               </span>
               <button type="button" onClick={() => setItems((prev) => [...prev, { ...EMPTY_ITEM }])} className={buttonVariants("outline", "h-7 text-xs")}>
                 + Baris
@@ -404,6 +408,16 @@ function FormulaFormDialog({ formulaId, onSaved }: { formulaId?: string; onSaved
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
+                <label className="col-span-3 flex flex-col gap-1">
+                  <span className="text-[11px] text-muted-foreground">Gudang bahan ini (opsional — kosong = Gudang Bahan Baku saat Input Produksi / Default)</span>
+                  <SearchableField
+                    value={item.warehouseName ?? ""}
+                    onChange={(name) => updateItem(index, { warehouseName: name })}
+                    onSearch={debouncedWarehouseSearch}
+                    placeholder="Cari Gudang..."
+                    options={warehouseComboboxOptions(item.warehouseName ?? "", warehouseResults)}
+                  />
+                </label>
               </div>
             ))}
           </div>
