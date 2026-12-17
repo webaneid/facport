@@ -21,4 +21,4 @@ Permintaan: boleh juga memakai **`ITEM: Custom Character 5`** (Atribut Tambahan 
 ## Known Limitations
 - Belum diuji lewat unggah browser, dan DO belum disimpan ke Accurate dev dengan label ini (hanya resolusi baris yang dibuktikan; `delivery-order/save.do` memakai ID hasil resolusi yang sama seperti Fase 234).
 - Konflik Item Notes vs Custom Character 5 (menunjuk baris SO berbeda): Custom Character 5 menang bila cocok tepat 1 baris; Item Notes tidak diperiksa lagi. Dipilih agar Item Notes teks bebas tidak membuat gagal.
-- Hanya Delivery Order. Sales Invoice ← SO/DO (Fase 233) belum diberi opsi serupa.
+- Hanya Delivery Order. **DITUNDA sampai client memintanya (keputusan user 2026-12-17):** opsi label pembeda serupa untuk Sales Invoice ← SO/DO (Fase 233) dan modul lain yang menarik baris SO. Jangan dibuat tanpa permintaan; aturan resolver Fase 239 (`resolveSalesOrderDetailId`, argumen `char5`) bisa dipakai ulang.
