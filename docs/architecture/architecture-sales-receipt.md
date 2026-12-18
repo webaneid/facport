@@ -668,3 +668,7 @@ Dokumen Sales Receipt bernomor dengan baris di atas `IMPORT_STAGED_THRESHOLD_ROW
 
 ## Update 2026-11-26: "Jumlah Bayar" kosong di baris lanjutan ikut baris pertama
 Faktur yang sama di beberapa baris (pecah biaya/diskon): "Jumlah Bayar" cukup diisi di satu baris (lazimnya baris pertama). Sel kosong tidak lagi dibaca 0 sehingga tidak ditolak "berbeda". Angka terisi yang berbeda tetap ditolak, tidak dijumlahkan; bila semua kosong, perilaku lama (0). Batasan: edit baris gagal di layar masih mewajibkan kolom ini. Menggantikan catatan 2026-10-06 bahwa kolom wajib diisi di tiap baris.
+
+## Uji nyata 5 diskon per faktur (2026-12-19, Accurate dev)
+
+Pertanyaan client: 1 faktur punya beberapa baris diskon dengan akun berbeda. Dibuktikan: 1 faktur (UJI233R-SI-1, 1.700) ditulis di 5 baris, "Jumlah Bayar" hanya di baris pertama, tiap baris 1 `Discount` + `Discount Acc` (600001-600005; 100/50/150/90/10 = 400). Payload: 1 `detailInvoice` berisi 5 `detailDiscount`, `chequeAmount` otomatis 1.300 (1.700 - 400). Accurate menerima; detail menampilkan 5 diskon dengan akun benar, `totalPayment` 1.300, faktur menjadi Lunas (sisa 0). Ini sekaligus contoh nyata bahwa perhitungan Cheque Amount dengan diskon benar. Dokumen uji `UJISR-DISK-1` tertinggal di Accurate dev (tak ada scope hapus).
