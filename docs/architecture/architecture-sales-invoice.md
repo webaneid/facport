@@ -509,3 +509,12 @@ Dua kolom opsional di baris item; satu pasangan per baris, BOLEH banyak per fakt
 - **Aturan:** nomor & nilai berpasangan; nilai angka > 0 tanpa pemisah ribuan; nomor sama dua kali dalam satu faktur ditolak; faktur yang sudah ada (jalur append) dengan baris baru + DP ditolak (update tidak idempoten, terbukti uji nyata). Retry murni tetap sukses. Total DP ≤ total faktur dinilai Accurate (galat diteruskan).
 - **Fakta Accurate (uji nyata dev 2026-12-02):** DP = faktur dengan `invoiceDp: true` + `inputDownPayment` + nomor eksplisit; nomor DP kosong → error 500 generik; nilai 0 → lolos diam-diam tanpa memotong (keduanya divalidasi di Facport); tanpa scope baru.
 - Detail, tabel uji, dan batasan: `docs/phases/phase-228-uang-muka-sales-purchase-invoice.md`.
+
+## Catatan 2026-12-22 — Uang Muka Penjualan: endpoint pembuatan terpisah (menunggu jawaban client)
+
+Ada customer Facport yang memakai fitur uang muka. Dari spesifikasi API (`docs/referencehtml/accurate-openapi.json`, dibaca saja, belum ada panggilan nyata untuk pembuatan):
+- **Membuat** uang muka: `POST /api/sales-invoice/create-down-payment.do` (endpoint TERPISAH dari `save.do`, grup `sales-invoice`). Wajib `customerNo` + `dpAmount`; opsional `transDate`, `number`, `branchName`, `description`, `soNumber`, `poNumber`, `paymentTermName`, pajak (`isTaxable`, `tax1Name`, `taxNumber`, dst), `currencyCode`/`rate`. Tanpa baris barang. Hasilnya tetap Faktur Penjualan (`invoiceDp: true`, temuan uji Fase 228).
+- **Memakai** uang muka: `save.do` + `detailDownPayment[]` — SUDAH ada sejak Fase 228 (v2.55.0).
+- Scope OAuth: sama, `sales_invoice_save` (snapshot scope) — customer tidak perlu otorisasi ulang.
+- Membayar faktur uang muka: lewat Sales Receipt biasa (faktur dengan nomor).
+- **Belum ada:** import untuk MEMBUAT uang muka (modul baru kecil bila diminta). Ditunda sampai client menjawab kebutuhannya: memotong uang muka di faktur (sudah ada) atau membuat uang muka dari Excel. Bila ada kendala di kolom Nomor Invoice Uang Muka, minta pesan error-nya.
