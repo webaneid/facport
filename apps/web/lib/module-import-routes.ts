@@ -24,6 +24,7 @@ export const MODULE_IMPORT_BASE_PATH: Record<string, string> = {
   sales_quotation: "/sales-quotation/import",
   sales_order: "/sales-order/import",
   sales_order_close: "/sales-order/close/import", // § Fase 231 bagian B — key batch di luar MODULE_CATALOG (gerbang = langganan Sales Order)
+  sales_down_payment: "/sales-down-payment/import", // § Fase 244
   sales_return: "/sales-return/import",
   delivery_order: "/delivery-order/import",
   item_transfer: "/item-transfer/import",

@@ -1,6 +1,6 @@
 # Fase 244 — Modul Sales Down Payment (Uang Muka Penjualan)
 
-**Status:** Planned (Tahap 0 selesai, kode belum ada)
+**Status:** In Progress — Tahap 0, A (API), B (web) selesai 2026-12-23; sisa Tahap C (uji browser, security review, dokumen penutup)
 **Mulai:** 2026-12-23
 **Selesai:** YYYY-MM-DD
 
@@ -9,8 +9,8 @@ Modul import baru untuk MEMBUAT Uang Muka Penjualan dari Excel (`sales-invoice/c
 
 ## Scope
 - [x] Tahap 0 — uji nyata Accurate dev (2026-12-23; hasil di architecture-sales-down-payment.md)
-- [ ] Tahap A — API (mapping, client, route, worker, registry, katalog, tes)
-- [ ] Tahap B — Web (import/progress/riwayat, dialog, sidebar, admin view, template)
+- [x] Tahap A — API (mapping, client, route, worker, registry, katalog, tes) — commit 7964d5f
+- [x] Tahap B — Web (import/progress/riwayat, dialog, sidebar, admin view, landing, arsip)
 - [ ] Tahap C — dokumen, security review, uji browser (rilis hanya bila user minta)
 
 ## Referensi
@@ -37,3 +37,21 @@ bukan kelupaan)
 -
 
 ## Ringkasan Hasil (isi pas fase Done)
+
+## Keputusan Kecil Selama Eksekusi (2026-12-23)
+- Kolom "Tax Name" TIDAK dibuat (nama pajak tak cocok diabaikan diam-diam oleh Accurate, terbukti Tahap 0). Kolom pajak terisi tanpa Taxable=Ya DITOLAK dengan pesan jelas (juga karena Accurate mengabaikannya diam-diam).
+- Tidak ada Batal Import (tak ada scope hapus faktur penjualan; uang muka salah dihapus langsung di Accurate). Karena itu tidak masuk `accurate-generic-delete.ts`.
+- Bukan modul berkelompok → tidak masuk `import-parallelism.ts` (diproses berurutan per baris).
+- Timeout saat simpan: bila `DP Number` diisi, dicek lewat `sales-invoice/detail.do?number=` (pola Fase 199); ada = sukses, tidak ada = gagal. Scope: `sales_invoice_save` + `sales_invoice_view` (turunan registry; ikut otorisasi ulang hanya bagi yang membeli modul ini).
+- Nama Inggris: key `sales_down_payment`, label "Sales Down Payment", menu "Import Sales Down Payment" (/sales-down-payment/import), kategori Sales.
+- Trik verifikasi § 3b dijalankan vs `sales_quotation`: selisih hanya 4 berkas yang memang tidak berlaku (delete generik, paralelisme grup, route/halaman hasil milik Quotation).
+
+## Hasil Uji (Tahap A/B)
+- Uji ujung ke ujung ke Accurate dev: builder → `saveSalesDownPayment` → dokumen `UJIDP-E2E-1` (pajak 12%: DP 750.000 → total 840.000), cari lewat nomor OK/null, duplikat → galat jelas.
+- Tes: mapping 12, route (gerbang akses, unggah, daftar/kepemilikan, konfirmasi), scope & katalog; API typecheck bersih; web typecheck + lint bersih + 642 tes lulus.
+
+## Known Limitations
+- Nomor kosong (otomatis) + timeout saat simpan tidak bisa diverifikasi → baris gagal; user diminta cek Accurate sebelum Retry (bisa ganda bila ternyata sudah terbuat).
+- Nama syarat bayar & kode mata uang tidak bisa divalidasi di muka (scope daftar tidak ada); galat Accurate yang jelas diteruskan.
+- Purchase Down Payment belum dibuat (menunggu permintaan; endpoint sudah dikonfirmasi support).
+- Paket/harga/masa aktif belum dibuat — admin membuatnya di halaman Paket setelah rilis.

@@ -1,6 +1,6 @@
 # Architecture — Modul Sales Down Payment (Uang Muka Penjualan)
 
-> **Status: RENCANA (Fase 244); Tahap 0 (uji nyata) SELESAI 2026-12-23, kode belum ada.** Keputusan user 2026-12-23: dijual sebagai **modul terpisah** (punya paket/harga/masa aktif sendiri),
+> **Status: Fase 244 In Progress — Tahap 0 (uji nyata), A (API), B (web) selesai 2026-12-23 di develop; sisa uji browser + security review.** Keputusan user 2026-12-23: dijual sebagai **modul terpisah** (punya paket/harga/masa aktif sendiri),
 > **Sales Down Payment dulu** (Purchase Down Payment menyusul bila diminta), **nama bahasa Inggris** agar konsisten dengan modul lain.
 
 ## Latar belakang
