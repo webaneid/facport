@@ -1,8 +1,8 @@
 # Fase 244 — Modul Sales Down Payment (Uang Muka Penjualan)
 
-**Status:** In Progress — Tahap 0, A (API), B (web), uji browser selesai 2026-12-23; security review selesai (tanpa temuan Critical/High/Medium); sisa keputusan rilis + tes penuh pra-rilis
+**Status:** Done — LIVE v2.59.0 (deploy 2026-12-24) + v2.60.0 (Tax Type/Tax Transaction, deploy 2026-12-24); security review tanpa temuan Critical/High/Medium
 **Mulai:** 2026-12-23
-**Selesai:** YYYY-MM-DD
+**Selesai:** 2026-12-24
 
 ## Tujuan
 Modul import baru untuk MEMBUAT Uang Muka Penjualan dari Excel (`sales-invoice/create-down-payment.do`), dijual sebagai modul terpisah. Nama Inggris "Sales Down Payment". Permintaan customer yang memakai uang muka; keputusan user 2026-12-23. Detail di `docs/architecture/architecture-sales-down-payment.md`.
@@ -85,3 +85,10 @@ Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom;
 
 ## Tambahan 2026-12-24 — Tax Type + Tax Transaction diaktifkan (setelah jawaban support Accurate)
 Support Accurate: PPh tidak bisa lewat API (edit di Accurate); `documentCode`/`taxType` BISA bila nilainya berawalan `CTAS_`. Uji nyata dev membuktikannya (detail & tabel di `architecture-sales-down-payment.md` § Template client). Perubahan: kolom "Tax Type" → `documentCode` ("Faktur Pajak"→`CTAS_INVOICE`, "Dokumen Tertentu"→`CTAS_DELIVERY`, nilai `CTAS_…` langsung diterima); kolom baru "Tax Transaction" → `taxType` Accurate; Tax Transaction tanpa Tax Type ditolak (Accurate mengabaikannya diam-diam); wajib Taxable=Ya. Template unduhan: 20 kolom (Tax Transaction setelah Tax Type; 17 pertama tetap urutan client). Tes mapping 21 lulus; typecheck bersih; uji e2e builder+klien nyata di Accurate dev lulus. Catatan operasional untuk client: "Faktur Pajak" butuh NPWP pelanggan sudah terisi di Accurate; PPh ditambah manual di Accurate setelah import.
+
+## Rilis & deploy
+- v2.59.0: rilis percobaan pertama gagal di gerbang CI (2 tes ekspor CSV Insight, BOM; CI memakai Bun `latest` = 1.5.0 yang membuang BOM di `Response.text()`); diperbaiki `a9b5b8b`, rilis kedua sukses. Deploy 2026-12-24 setelah server kosong (backup 2026-12-23_2239).
+- v2.60.0: commit fitur `feat(api,web)` memakai scope BERKOMA → semantic-release "no release" diam-diam; diperbaiki dengan commit kosong `feat(api web)`. Deploy 2026-12-24 (backup 2026-12-24_0612). Tanpa migration di keduanya.
+- Laporan WhatsApp + informasi Tax Type/PPh dari Accurate sudah dikirim ke client 2026-12-24.
+- **Sisa operasional (bukan kode):** admin membuat paket "Sales Down Payment" (harga + durasi) di dashboard admin — sebelum itu modul tak tampil di landing/subscribe; client menguji di data nyata (Tax Type "Faktur Pajak" butuh NPWP pelanggan). Belum diuji di prod: kombinasi Tax Type pada pelanggan nyata, alur beli paket.
+- Tidak dibangun (hanya bila diminta): Purchase Down Payment, kolom Tax Name/pajak kedua, Batal Import.
