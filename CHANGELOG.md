@@ -1,3 +1,11 @@
+## 2.60.0 (2026-12-23)
+
+* chore: rilis Sales Down Payment — Tax Type (CTAS_) + Tax Transaction, runbook deploy query baku ([e087018](https://github.com/webaneid/facport/commit/e087018))
+* chore: rilis Sales Down Payment Tax Type (pemicu rilis, scope tanpa koma) ([7e57234](https://github.com/webaneid/facport/commit/7e57234))
+* feat(api web): Sales Down Payment — Tax Type (Faktur Pajak/Dokumen Tertentu) + kolom Tax Transaction ([96fa5c4](https://github.com/webaneid/facport/commit/96fa5c4))
+* feat(api,web): Sales Down Payment — Tax Type (documentCode CTAS_) + Tax Transaction (taxType) diakti ([1b5e232](https://github.com/webaneid/facport/commit/1b5e232))
+* docs: runbook deploy — pakai query baku semua nama job + cek antrean/batch (insiden hitungan sempit  ([ba94f19](https://github.com/webaneid/facport/commit/ba94f19))
+
 ## 2.59.0 (2026-12-23)
 
 * chore: rilis Fase 244 Sales Down Payment (perbaikan tes CSV BOM untuk Bun 1.5 di gerbang Release) ([38b3580](https://github.com/webaneid/facport/commit/38b3580))
