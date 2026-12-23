@@ -48,6 +48,7 @@ import { purchaseInvoiceImportRoute } from "./routes/purchase-invoice-import.rou
 import { salesInvoiceImportRoute } from "./routes/sales-invoice-import.route";
 import { vendorPayableAccountImportRoute } from "./routes/vendor-payable-account-import.route";
 import { salesOrderCloseImportRoute } from "./routes/sales-order-close-import.route";
+import { salesDownPaymentImportRoute } from "./routes/sales-down-payment-import.route";
 import { purchasePaymentImportRoute } from "./routes/purchase-payment-import.route";
 import { salesReceiptImportRoute } from "./routes/sales-receipt-import.route";
 import { journalVoucherImportRoute } from "./routes/journal-voucher-import.route";
@@ -350,6 +351,7 @@ export const app = new Elysia()
   .use(salesInvoiceImportRoute)
   .use(vendorPayableAccountImportRoute)
   .use(salesOrderCloseImportRoute) // § Fase 231 bagian B
+  .use(salesDownPaymentImportRoute) // § Fase 244
   .use(purchasePaymentImportRoute)
   .use(salesReceiptImportRoute)
   .use(journalVoucherImportRoute)

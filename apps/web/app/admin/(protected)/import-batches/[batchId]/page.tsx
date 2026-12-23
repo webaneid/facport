@@ -215,6 +215,34 @@ function SalesOrderCloseView({ rows }: { rows: Row[] }) {
   );
 }
 
+// § Fase 244 — Sales Down Payment: `accurateTransactionId` = id uang muka yang dibuat di Accurate.
+function SalesDownPaymentView({ rows }: { rows: Row[] }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-20">Baris</TableHead>
+          <TableHead className="w-28">Status</TableHead>
+          <TableHead>ID Uang Muka / Error</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {[...rows]
+          .sort((a, b) => a.rowNumber - b.rowNumber)
+          .map((row) => (
+            <TableRow key={row.id}>
+              <TableCell className="w-20">{row.rowNumber}</TableCell>
+              <TableCell>
+                <RowStatusBadge status={row.status} />
+              </TableCell>
+              <TableCell className="text-muted-foreground"><TruncateText>{row.accurateTransactionId ?? row.errorMessage ?? "-"}</TruncateText></TableCell>
+            </TableRow>
+          ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 // § Import Formula (Excel, AutoProduksi) — TIDAK PERNAH memanggil
 // Accurate (§ architecture-autoproduksi.md), jadi TIDAK ADA
 // `accurateTransactionId` sama sekali — cuma status + error.
@@ -873,6 +901,7 @@ const MODULE_TITLE: Record<string, string> = {
   sales_quotation: "Hasil Import Sales Quotation",
   sales_order: "Hasil Import Sales Order",
   sales_order_close: "Hasil Tutup Pesanan Penjualan", // § Fase 231
+  sales_down_payment: "Hasil Sales Down Payment", // § Fase 244
   sales_return: "Hasil Import Sales Return",
   item_transfer: "Hasil Import Item Transfer",
   item_requisition: "Hasil Import Item Requisition",
@@ -1017,6 +1046,7 @@ export default function AdminImportBatchDetailPage() {
           {batch.module === "sales_quotation" && <SalesQuotationView rows={rows} />}
           {batch.module === "sales_order" && <SalesOrderView rows={rows} />}
           {batch.module === "sales_order_close" && <SalesOrderCloseView rows={rows} />}
+          {batch.module === "sales_down_payment" && <SalesDownPaymentView rows={rows} />}
           {batch.module === "sales_return" && <SalesReturnView rows={rows} />}
           {batch.module === "item_transfer" && <ItemTransferView rows={rows} />}
           {batch.module === "item_requisition" && <ItemRequisitionView rows={rows} />}

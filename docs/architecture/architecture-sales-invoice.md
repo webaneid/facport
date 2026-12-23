@@ -509,3 +509,19 @@ Dua kolom opsional di baris item; satu pasangan per baris, BOLEH banyak per fakt
 - **Aturan:** nomor & nilai berpasangan; nilai angka > 0 tanpa pemisah ribuan; nomor sama dua kali dalam satu faktur ditolak; faktur yang sudah ada (jalur append) dengan baris baru + DP ditolak (update tidak idempoten, terbukti uji nyata). Retry murni tetap sukses. Total DP ≤ total faktur dinilai Accurate (galat diteruskan).
 - **Fakta Accurate (uji nyata dev 2026-12-02):** DP = faktur dengan `invoiceDp: true` + `inputDownPayment` + nomor eksplisit; nomor DP kosong → error 500 generik; nilai 0 → lolos diam-diam tanpa memotong (keduanya divalidasi di Facport); tanpa scope baru.
 - Detail, tabel uji, dan batasan: `docs/phases/phase-228-uang-muka-sales-purchase-invoice.md`.
+
+## Catatan 2026-12-22 — Uang Muka Penjualan: endpoint pembuatan terpisah (menunggu jawaban client)
+
+Ada customer Facport yang memakai fitur uang muka. Dari spesifikasi API (`docs/referencehtml/accurate-openapi.json`, dibaca saja, belum ada panggilan nyata untuk pembuatan):
+- **Membuat** uang muka: `POST /api/sales-invoice/create-down-payment.do` (endpoint TERPISAH dari `save.do`, grup `sales-invoice`). Wajib `customerNo` + `dpAmount`; opsional `transDate`, `number`, `branchName`, `description`, `soNumber`, `poNumber`, `paymentTermName`, pajak (`isTaxable`, `tax1Name`, `taxNumber`, dst), `currencyCode`/`rate`. Tanpa baris barang. Hasilnya tetap Faktur Penjualan (`invoiceDp: true`, temuan uji Fase 228).
+- **Memakai** uang muka: `save.do` + `detailDownPayment[]` — SUDAH ada sejak Fase 228 (v2.55.0).
+- Scope OAuth: sama, `sales_invoice_save` (snapshot scope) — customer tidak perlu otorisasi ulang.
+- Membayar faktur uang muka: lewat Sales Receipt biasa (faktur dengan nomor).
+- **Belum ada:** import untuk MEMBUAT uang muka (modul baru kecil bila diminta). Ditunda sampai client menjawab kebutuhannya: memotong uang muka di faktur (sudah ada) atau membuat uang muka dari Excel. Bila ada kendala di kolom Nomor Invoice Uang Muka, minta pesan error-nya.
+
+**Uji nyata 2026-12-23 (Accurate dev) — `create-down-payment.do` + dipakai di Fase 228:**
+- `POST sales-invoice/create-down-payment.do` `{customerNo:"C228", dpAmount:500, transDate:"23/12/2026", number:"UJIDP-CREATE-1", description}` → diterima. Detail: `invoiceDp: true`, `totalAmount 500`, `primeOwing 500`, status Belum Lunas, tanpa `detailItem`. `number` eksplisit dihormati. Respons memuat `journalDpId`.
+- Dipakai lewat `sales-invoice/save.do` (item 5 x 200 = 1.000, `detailDownPayment:[{invoiceNumber:"UJIDP-CREATE-1", paymentAmount:200}]`) → faktur total 1.000, sisa (`primeOwing`) **800**; `detailDownPayment` terbaca 200. Jadi uang muka yang DIBUAT lewat endpoint ini cocok dengan fitur memakai (Fase 228) tanpa perubahan.
+- Pencatatan sisi uang muka: `primeOwing` uang muka tetap 500 sesudah dipakai (bukan turun); jangan jadikan itu penanda "sudah terpakai".
+- Dokumen uji tertinggal di dev: `UJIDP-CREATE-1`, `UJIDP-USE-1` (tak ada scope hapus).
+- Status keputusan: modul import untuk MEMBUAT uang muka belum dibangun; menunggu jawaban client (butuh membuat, atau cukup memotong).

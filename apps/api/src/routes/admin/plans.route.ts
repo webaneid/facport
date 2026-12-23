@@ -53,6 +53,7 @@ const planBody = t.Object({
       t.Literal("purchase_return"),
       // § Fase 123 — modul baru, SKU sendiri sejak awal.
       t.Literal("sales_quotation"),
+      t.Literal("sales_down_payment"),
       // § Fase 137 — modul baru, SKU sendiri sejak awal.
       t.Literal("sales_order"),
       // § Fase 124 — modul baru, SKU sendiri sejak awal.

@@ -155,6 +155,8 @@ const NAV_GROUPS_BY_SURFACE: Record<Surface, NavGroup[]> = {
         // § Fase 157 — Delivery Order, modul baru (architecture-delivery-order.md).
         { href: "/delivery-order/import", label: "Import Delivery Order", icon: Truck, moduleKey: "delivery_order" },
         { href: "/sales-invoice/import", label: "Import Faktur Penjualan", icon: FileSpreadsheet, moduleKey: "sales_invoice" },
+        // § Fase 244 — Uang Muka Penjualan (membuat uang muka baru), modul terpisah berpaket sendiri.
+        { href: "/sales-down-payment/import", label: "Import Sales Down Payment", icon: HandCoins, moduleKey: "sales_down_payment" },
         { href: "/sales-receipt/import", label: "Import Sales Receipt", icon: HandCoins, moduleKey: "sales_receipt" },
         // § Fase 124 — Sales Return, modul TERAKHIR dari 5 sub-modul
         // baru (architecture-sales-return.md).

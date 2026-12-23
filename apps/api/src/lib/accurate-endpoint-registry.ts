@@ -70,6 +70,10 @@ export const ACCURATE_ENDPOINT_REGISTRY: Record<string, ModuleEndpoints> = {
   // cancel cek `checkSubscriptionScopes` dulu, user tinggal reconnect.
   // § Fase 199 (C2) — `GET sales-receipt/detail.do` kini DIPANGGIL (verifikasi nomor penerimaan setelah timeout `save.do`); scope `sales_receipt_view`
   // sebelumnya "warisan" (extraScopes) dan kini turunan dari endpoint — himpunan scope modul TIDAK berubah, koneksi yang ada tidak perlu memperbarui izin.
+  // § Fase 244 — Sales Down Payment (Uang Muka Penjualan): endpoint pembuatan TERPISAH dari save.do; detail.do dipakai verifikasi setelah timeout (nomor sendiri).
+  sales_down_payment: {
+    endpoints: ["POST sales-invoice/create-down-payment.do", "GET sales-invoice/detail.do"],
+  },
   sales_receipt: {
     endpoints: ["POST sales-receipt/save.do", "DELETE sales-receipt/delete.do", "GET sales-receipt/detail.do", ...TAX],
   },

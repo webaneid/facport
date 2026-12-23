@@ -203,6 +203,8 @@ import { saveSalesQuotation, getSalesQuotationByNumber } from "../lib/accurate-s
 import { getSalesSourceCandidates } from "../lib/accurate-source-candidates";
 import { AccurateTimeoutError } from "../lib/accurate-http";
 import { settleTimedOutGroup } from "../lib/accurate-timeout-settle";
+import { saveSalesDownPayment } from "../lib/accurate-sales-down-payment";
+import { buildSalesDownPaymentPayload } from "../lib/import-mapping/sales-down-payment.mapping";
 import { annotatePaymentFailure } from "../lib/payment-error-context";
 import { forEachGroupConcurrent, configuredGroupParallelism } from "../lib/group-concurrency";
 import { decideGroupParallelism } from "../lib/import-parallelism";
@@ -816,6 +818,11 @@ async function processImportRow(
   switch (module) {
     case "vendor_payable_account":
       return saveVendorPayableAccount(ctx, buildVendorPayableAccountPayload(rawRow, columnMapping));
+    // § Fase 244 — Uang Muka Penjualan baru (`create-down-payment.do`), 1 baris = 1 uang muka; timeout diverifikasi lewat nomor bila diisi.
+    case "sales_down_payment": {
+      const result = await saveSalesDownPayment(ctx, buildSalesDownPaymentPayload(rawRow, columnMapping));
+      return { id: result.id };
+    }
     // § Fase 231 bagian B — tutup/buka SO yang sudah ada. `manual-close-order.do` tidak mengembalikan id → nomor SO dicatat sebagai
     // `accurateTransactionId` (untuk tampilan riwayat; modul ini tidak punya Batal Import).
     case "sales_order_close": {
