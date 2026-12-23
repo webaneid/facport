@@ -89,6 +89,7 @@ export const MODULE_CATALOG = [
   // diberikan klien — diletakkan paling akhir blok Purchase.
   { key: "vendor_payable_account", label: "Vendor Payable Account", productLine: "facport", category: "Purchase" },
   { key: "sales_quotation", label: "Sales Quotation", productLine: "facport", category: "Sales" },
+  { key: "sales_down_payment", label: "Sales Down Payment", productLine: "facport", category: "Sales" },
   // § Fase 137 — Sales Order, kelanjutan Sales Quotation.
   { key: "sales_order", label: "Sales Order", productLine: "facport", category: "Sales" },
   // § Fase 157 — Delivery Order, modul ke-22 Facport (dokumen fulfillment

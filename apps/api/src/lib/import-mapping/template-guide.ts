@@ -405,6 +405,26 @@ export const salesOrderCloseTemplateGuide: TemplateFieldGuide[] = [
   { column: "Tutup Pesanan", required: false, example: "Ya", description: "\"Ya\" atau kosong = tutup pesanan; \"Tidak\" = buka kembali pesanan yang sudah ditutup. Pesanan yang sudah tertutup dianggap berhasil." },
 ];
 
+// § Fase 244 — Sales Down Payment (Uang Muka Penjualan): 1 baris = 1 uang muka baru (create-down-payment.do). Pelanggan WAJIB sudah ada di Accurate.
+// Pajak: hanya Taxable/Inclusive/Tax Number/Tax Date (pajak default Accurate); TIDAK ada kolom nama pajak (nama tak cocok diabaikan diam-diam oleh Accurate).
+export const salesDownPaymentTemplateGuide: TemplateFieldGuide[] = [
+  { column: "Customer No", required: true, example: "C-0001", description: "Nomor pelanggan PERSIS seperti di Accurate (pelanggan harus sudah ada). Header lain yang dikenali: \"Nomor Pelanggan\", \"No Pelanggan\"." },
+  { column: "DP Amount", required: true, example: "5000000", description: "Nominal uang muka, angka lebih dari 0 tanpa pemisah ribuan (contoh: 5000000 atau 5000000.50). Header lain: \"Nilai Uang Muka\"." },
+  { column: "Transaction Date", required: true, format: DATE_FORMAT, example: "19/08/2026", description: "Tanggal uang muka, tidak boleh sebelum tanggal mulai data perusahaan di Accurate (header lain: \"Tanggal\")." },
+  { column: "DP Number", required: false, example: "DP-2026-001", description: "Nomor uang muka. Kosong = nomor otomatis Accurate. Isi sendiri bila ingin Retry aman (nomor dipakai untuk memeriksa apakah uang muka sudah terbuat)." },
+  { column: "Description", required: false, example: "Uang muka proyek A", description: "Catatan uang muka (header lain: \"Keterangan\")." },
+  { column: "Branch", required: false, example: "Kantor Pusat", description: "Nama cabang PERSIS seperti di Accurate. Kosong = cabang default." },
+  { column: "Currency Code", required: false, example: "IDR", description: "Kode mata uang. Kosong = mata uang dasar (IDR)." },
+  { column: "Rate", required: false, example: "1", description: "Kurs, angka lebih dari 0. Hanya untuk mata uang asing." },
+  { column: "PO Number", required: false, example: "PO-001", description: "Nomor PO pelanggan (teks bebas)." },
+  { column: "SO Number", required: false, example: "SO.2026.08.00001", description: "Nomor Pesanan Penjualan di Accurate yang ingin ditautkan (harus sudah ada)." },
+  { column: "Payment Term", required: false, example: "net 30", description: "Nama syarat pembayaran PERSIS seperti di Accurate. Kosong = default Accurate." },
+  { column: "Taxable", required: false, example: "Ya", description: "\"Ya\" = kena pajak (memakai pajak default Accurate, mis. PPN). \"Tidak\"/kosong = tanpa pajak." },
+  { column: "Inclusive Tax", required: false, example: "Tidak", description: "\"Ya\" = nominal sudah termasuk pajak; \"Tidak\" = pajak ditambahkan di atas nominal. Hanya bila Taxable = Ya." },
+  { column: "Tax Number", required: false, example: "010.000-26.00000001", description: "Nomor faktur pajak. Hanya bila Taxable = Ya." },
+  { column: "Tax Date", required: false, format: DATE_FORMAT, example: "19/08/2026", description: "Tanggal faktur pajak. Hanya bila Taxable = Ya." },
+];
+
 // § architecture-purchase-payment.md — 1 baris = 1 pembayaran = 1 faktur.
 // Vendor DAN faktur WAJIB SUDAH ADA di Accurate (TIDAK auto-create),
 // beda dari Faktur Pembelian di atas.
