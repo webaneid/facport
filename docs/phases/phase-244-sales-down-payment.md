@@ -1,6 +1,6 @@
 # Fase 244 — Modul Sales Down Payment (Uang Muka Penjualan)
 
-**Status:** In Progress — Tahap 0, A (API), B (web) selesai 2026-12-23; sisa Tahap C (uji browser, security review, dokumen penutup)
+**Status:** In Progress — Tahap 0, A (API), B (web), uji browser selesai 2026-12-23; sisa security review formal + keputusan rilis
 **Mulai:** 2026-12-23
 **Selesai:** YYYY-MM-DD
 
@@ -55,3 +55,13 @@ bukan kelupaan)
 - Nama syarat bayar & kode mata uang tidak bisa divalidasi di muka (scope daftar tidak ada); galat Accurate yang jelas diteruskan.
 - Purchase Down Payment belum dibuat (menunggu permintaan; endpoint sudah dikonfirmasi support).
 - Paket/harga/masa aktif belum dibuat — admin membuatnya di halaman Paket setelah rilis.
+
+## Hasil Uji Browser (2026-12-23, lokal, akun `@test.local` tersambung ke Accurate dev)
+- Sidebar grup Sales → "Sales Down Payment" membuka `/sales-down-payment/import`; kartu Langganan dashboard menampilkan "Fitur: Sales Down Payment".
+- Unggah Excel 3 baris → 7 dari 7 kolom terpetakan otomatis; label pemetaan benar. Mulai Proses lewat worker asli: 2 sukses + 1 gagal ("Pelanggan TIDAKADA tidak ditemukan atau sudah dihapus").
+- Dialog edit baris gagal (banner galat terakhir, tanda wajib, petunjuk) → ganti Customer No → Retry → 3/3 sukses, status Selesai.
+- Diverifikasi langsung di Accurate dev: 3 dokumen `invoiceDp: true`, pelanggan benar, tanggal 23 Dec 2026; baris ber-pajak (Taxable Ya): 300.000 → total 336.000 (pajak 36.000).
+- Halaman Riwayat dan Arsip Import gabungan menampilkan fitur "Sales Down Payment" + link Detail berfungsi.
+- Belum diuji di browser: halaman admin (tampilan baris batch), hapus riwayat, tombol Download Baris Gagal, Edit Semua (Tabel). Tampilan admin & dialog hapus disalin dari modul Tutup Pesanan yang sudah diaudit; typecheck & lint bersih.
+- Dokumen uji tertinggal di Accurate dev: `UJIDP-BR-1..3`, `UJIDP-E2E-1`, serta uang muka Tahap 0 (`UJIDP-*`).
+- Temuan kecil (bukan bug modul): urutan field di dialog edit mengikuti urutan data tersimpan (Taxable muncul di atas), perilaku sama dengan modul lain.
