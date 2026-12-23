@@ -1,3 +1,22 @@
+## 2.59.0 (2026-12-23)
+
+* chore: rilis Fase 244 Sales Down Payment (perbaikan tes CSV BOM untuk Bun 1.5 di gerbang Release) ([38b3580](https://github.com/webaneid/facport/commit/38b3580))
+* chore: rilis Fase 244 Sales Down Payment (Uang Muka Penjualan) + catatan v1/uang muka ([d49eb4a](https://github.com/webaneid/facport/commit/d49eb4a))
+* fix(api): tes ekspor CSV Insight membaca BOM dari byte, bukan res.text() (Bun 1.5 membuang BOM di te ([a9b5b8b](https://github.com/webaneid/facport/commit/a9b5b8b))
+* docs: catatan endpoint Uang Muka Penjualan (create-down-payment) — menunggu jawaban client ([f9a9139](https://github.com/webaneid/facport/commit/f9a9139))
+* docs: Fase 244 hasil security review (tanpa temuan Critical/High/Medium) ([1af9303](https://github.com/webaneid/facport/commit/1af9303))
+* docs: Fase 244 hasil Tahap 0 uji nyata create-down-payment (kolom opsional, pajak, galat) ([d8fdce0](https://github.com/webaneid/facport/commit/d8fdce0))
+* docs: Fase 244 hasil uji browser Sales Down Payment (ujung ke ujung ke Accurate dev) ([50a9f7f](https://github.com/webaneid/facport/commit/50a9f7f))
+* docs: Fase 244 penelusuran PPh uang muka (12 kandidat field tidak berefek) ([e608026](https://github.com/webaneid/facport/commit/e608026))
+* docs: Fase 244 rencana modul Sales Down Payment (Uang Muka Penjualan) ([1153040](https://github.com/webaneid/facport/commit/1153040))
+* docs: lessons learned — otorisasi Accurate v1 gagal massal karena URL OAuth Callback kosong (22 Des  ([ac504d2](https://github.com/webaneid/facport/commit/ac504d2))
+* docs: uji nyata 5 diskon per faktur Sales Receipt ke Accurate dev ([2cf8ce3](https://github.com/webaneid/facport/commit/2cf8ce3))
+* docs: uji nyata create-down-payment + dipakai di Sales Invoice (Accurate dev) ([9c251dc](https://github.com/webaneid/facport/commit/9c251dc))
+* feat(api web): Sales Down Payment — kolom & template mengikuti template client (+Fiscal Rate, Addres ([8c3849f](https://github.com/webaneid/facport/commit/8c3849f))
+* feat(api): modul Sales Down Payment — buat Uang Muka Penjualan dari Excel (create-down-payment.do),  ([7964d5f](https://github.com/webaneid/facport/commit/7964d5f))
+* feat(api): Sales Down Payment — baris TOTAL KESELURUHAN template client dilewati saat unggah (Fase 2 ([c7cfdf7](https://github.com/webaneid/facport/commit/c7cfdf7))
+* feat(web): modul Sales Down Payment — halaman import/hasil/arsip, dialog edit & hapus, sidebar, land ([1a0e43f](https://github.com/webaneid/facport/commit/1a0e43f))
+
 ## 2.58.0 (2026-12-17)
 
 * chore: rilis Fase 239-243 (DO←SO Custom Character 5, AutoProduksi Hasil per Resep & gudang per bahan ([3676c73](https://github.com/webaneid/facport/commit/3676c73))
