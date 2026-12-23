@@ -1,6 +1,6 @@
 # Architecture — Modul Sales Down Payment (Uang Muka Penjualan)
 
-> **Status: RENCANA (Fase 244), belum ada kode.** Keputusan user 2026-12-23: dijual sebagai **modul terpisah** (punya paket/harga/masa aktif sendiri),
+> **Status: RENCANA (Fase 244); Tahap 0 (uji nyata) SELESAI 2026-12-23, kode belum ada.** Keputusan user 2026-12-23: dijual sebagai **modul terpisah** (punya paket/harga/masa aktif sendiri),
 > **Sales Down Payment dulu** (Purchase Down Payment menyusul bila diminta), **nama bahasa Inggris** agar konsisten dengan modul lain.
 
 ## Latar belakang
@@ -25,7 +25,7 @@ Customer Facport memakai fitur uang muka. Fase 228 (v2.55.0) sudah mengerjakan s
 ## Format Excel (usulan MVP; 1 baris = 1 uang muka, tanpa pengelompokan)
 Wajib: **Customer No**, **DP Amount**, **Transaction Date**.
 Opsional: **DP Number** (kosong → nomor otomatis Accurate), **Description**, **Branch**, **Currency Code**, **Rate**, **PO Number**, **SO Number**, **Payment Term**.
-Pajak (**Taxable**, **Inclusive Tax**, **Tax Name**, **Tax Number**, **Tax Date**): ditunda ke Tahap 0 — dimasukkan hanya bila terbukti uji nyata di Accurate dev.
+Pajak (terbukti Tahap 0): **Taxable** (Y/N), **Inclusive Tax** (Y/N), **Tax Number**, **Tax Date**. Kolom Tax Name SENGAJA tidak ada (nama tak cocok diabaikan diam-diam; pajak default Accurate dipakai).
 
 ## Aturan
 - Customer wajib sudah ada di Accurate (galat Accurate diteruskan).
@@ -49,3 +49,29 @@ C. Dokumen, security review, uji browser, rilis (hanya bila user minta).
 - Purchase Down Payment (menyusul bila diminta; endpoint sudah dikonfirmasi support).
 - Harga/paket: dibuat admin lewat halaman Paket setelah rilis.
 - Membuat uang muka dari pesanan (`orderDownPaymentNumber`), mata uang asing lanjutan, pelunasan uang muka (sudah ada: Sales Receipt biasa + Fase 228).
+
+## Hasil Tahap 0 — uji nyata Accurate dev (2026-12-23, `create-down-payment.do`, pelanggan C228)
+| Skenario | Hasil |
+|---|---|
+| Nomor kosong | Diterima; nomor otomatis `SID.2026.12.00001` (format SID.tahun.bulan.urut) |
+| Nomor sudah ada | Ditolak: "Sudah ada data lain dengan <nomor huruf kecil>" |
+| `branchName` valid / salah | Valid diterima; salah: "Cabang X tidak ditemukan atau sudah dihapus" |
+| `currencyCode` IDR + `rate` 1 | Diterima (default mata uang dasar IDR bila kosong) |
+| `paymentTermName` valid (`net 30`) / salah | Valid diterima (kosong → default "C.O.D"); salah: "Syarat Pembayaran X tidak ditemukan…" |
+| `poNumber` | Teks bebas, diterima apa adanya |
+| `soNumber` valid / tidak ada | Valid: tertaut (`orderDownPayment` = SO itu); tidak ada: "Pesanan Penjualan tidak ditemukan…" |
+| `dpAmount` 0 / negatif | Ditolak: "Uang muka harus lebih besar dari nol" |
+| `transDate` format ISO `2026-12-23` | Ditolak ("Invalid field value"); WAJIB `dd/MM/yyyy` (normalisasi tanggal Facport yang ada) |
+| `transDate` sebelum tanggal mulai data perusahaan | Ditolak ("Tanggal transaksi tidak dapat lebih kecil dari tanggal mulai data perusahaan") |
+| Pelanggan tidak ada | Ditolak: "Pelanggan X tidak ditemukan…" |
+
+**Pajak (temuan penting):**
+- `isTaxable: true` TANPA `tax1Name` → memakai pajak default (PPN 12%): DP 100 → total 112, sisa 112 (mode tidak-inklusif: pelanggan berutang nominal + pajak).
+- `inclusiveTax: true` → nominal sudah termasuk pajak: DP 111 → total 111, dasar pajak 99,107143, pajak 12.
+- `taxNumber` dan `taxDate` tersimpan bila `isTaxable: true`.
+- ⚠️ `tax1Name` yang TIDAK cocok dengan nama pajak (mis. "PPN", "PPN 12%") **diterima tanpa galat tetapi pajaknya DIABAIKAN diam-diam** (dokumen jadi tanpa pajak), walau `isTaxable: true`. Nama yang cocok = `name` pajak ("Pajak Pertambahan Nilai"), bukan kode/info. `tax1Name` tanpa `isTaxable` juga diabaikan. Kolom bebas-ketik berbahaya.
+- Keputusan desain: kolom **Tax Name TIDAK dibuat** di MVP (pajak default Accurate dipakai); hanya **Taxable (Y/N)**, **Inclusive Tax (Y/N)**, **Tax Number**, **Tax Date**. Bila nanti perlu pilihan pajak, validasi dulu lewat `tax/list.do` (terbaca dengan scope sekarang).
+
+**Tidak bisa dicek sebelum kirim:** nama syarat bayar dan mata uang (`payment-term/list.do`, `currency/list.do` → insufficient_scope); cukup andalkan galat Accurate yang jelas.
+
+**Dokumen uji tertinggal di Accurate dev (tak ada scope hapus):** `UJIDP-CREATE-1`, `UJIDP-USE-1`, `UJIDP-T3…T12`, `UJIDP-T8A…T8H`, dan satu nomor otomatis `SID.2026.12.00001`.

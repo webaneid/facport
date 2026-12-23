@@ -1,6 +1,6 @@
 # Fase 244 — Modul Sales Down Payment (Uang Muka Penjualan)
 
-**Status:** Planned (rencana ditulis, belum ada kode)
+**Status:** Planned (Tahap 0 selesai, kode belum ada)
 **Mulai:** 2026-12-23
 **Selesai:** YYYY-MM-DD
 
@@ -8,7 +8,7 @@
 Modul import baru untuk MEMBUAT Uang Muka Penjualan dari Excel (`sales-invoice/create-down-payment.do`), dijual sebagai modul terpisah. Nama Inggris "Sales Down Payment". Permintaan customer yang memakai uang muka; keputusan user 2026-12-23. Detail di `docs/architecture/architecture-sales-down-payment.md`.
 
 ## Scope
-- [ ] Tahap 0 — uji nyata Accurate dev (kolom opsional, duplikat, nomor kosong)
+- [x] Tahap 0 — uji nyata Accurate dev (2026-12-23; hasil di architecture-sales-down-payment.md)
 - [ ] Tahap A — API (mapping, client, route, worker, registry, katalog, tes)
 - [ ] Tahap B — Web (import/progress/riwayat, dialog, sidebar, admin view, template)
 - [ ] Tahap C — dokumen, security review, uji browser (rilis hanya bila user minta)
