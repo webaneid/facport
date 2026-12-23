@@ -25,10 +25,12 @@ export const salesDownPaymentMapping = {
     taxDate: "taxDate",
     fiscalRate: "fiscalRate",
     toAddress: "toAddress",
-    // Dikenali dari template client tetapi TIDAK dikirim ke Accurate (lihat `buildSalesDownPaymentPayload`): Accurate tidak punya field PPh untuk uang muka,
-    // dan `documentCode`/`taxType` diterima tanpa galat tetapi DIABAIKAN (uji nyata 2026-12-23).
+    // PPh dikenali dari template client tetapi TIDAK dikirim ke Accurate (tak ada field PPh untuk uang muka, konfirmasi support 2026-12-24) → baris ditolak bila "Ya".
     pph: "pph",
+    // Tipe pajak (jawaban support Accurate + uji nyata dev 2026-12-24): kolom "Tax Type" template client ("Faktur Pajak"/"Dokumen Tertentu") → `documentCode`
+    // (CTAS_INVOICE/CTAS_DELIVERY); kolom "Tax Transaction" → `taxType` Accurate (CTAS_KEPADA_…). `taxType` Accurate DIABAIKAN tanpa `documentCode`.
     taxType: "taxType",
+    taxTransaction: "taxTransaction",
   } as const,
   // Nama kolom Inggris (konsisten modul lain) + alias Indonesia umum.
   defaultColumnMap: {
@@ -75,6 +77,10 @@ export const salesDownPaymentMapping = {
     "Inclusive Tax": "inclusiveTax",
     "PPh": "pph",
     "Tax Type": "taxType",
+    "Document Code": "taxType",
+    "Tipe Pajak": "taxType",
+    "Tax Transaction": "taxTransaction",
+    "Jenis Transaksi Pajak": "taxTransaction",
     "Tax Number": "taxNumber",
     "Nomor Faktur Pajak": "taxNumber",
     "Tax Date": "taxDate",
@@ -102,7 +108,28 @@ export type SalesDownPaymentPayload = {
   inclusiveTax?: boolean;
   taxNumber?: string;
   taxDate?: string;
+  documentCode?: string;
+  taxType?: string;
 };
+
+// Nilai `documentCode`/`taxType` Accurate wajib berawalan CTAS_ (uji nyata: nilai lain DITOLAK Accurate; `taxType` tanpa `documentCode` DIABAIKAN diam-diam).
+// Excel boleh berisi label manusia (template client memakai "Faktur Pajak") atau nilai CTAS_ langsung; label dinormalisasi tanpa membedakan huruf besar/spasi.
+const DOCUMENT_CODE_LABELS: Record<string, string> = {
+  "faktur pajak": "CTAS_INVOICE",
+  "dokumen tertentu": "CTAS_DELIVERY",
+};
+const TAX_TRANSACTION_LABELS: Record<string, string> = {
+  "kepada selain pemungut ppn": "CTAS_KEPADA_SELAIN_PEMUNGUT_PPN",
+  "kepada pemungut ppn selain instansi pemerintah": "CTAS_KEPADA_PEMUNGUT_PPN_SELAIN_INSTANSI_PEMERINTAH",
+};
+
+function resolveCtasValue(raw: unknown, labels: Record<string, string>, column: string, contoh: string): string {
+  const text = String(raw).trim();
+  const compact = text.replace(/[\s_]+/g, " ").toLowerCase();
+  if (labels[compact]) return labels[compact];
+  if (/^CTAS_[A-Z0-9_]+$/.test(text.toUpperCase().replace(/\s+/g, "_"))) return text.toUpperCase().replace(/\s+/g, "_");
+  throw new Error(`Kolom ${column} berisi "${text}" — tidak dikenali. Isi salah satu: ${contoh}, atau nilai Accurate berawalan CTAS_.`);
+}
 
 const EXCEL_EPOCH_UTC_MS = Date.UTC(1899, 11, 30);
 const YES = new Set(["ya", "y", "yes", "true", "1"]);
@@ -193,8 +220,15 @@ export function buildSalesDownPaymentPayload(rawRow: Record<string, unknown>, co
     throw new Error('Kolom PPh berisi "Ya" — Accurate tidak menyediakan pengaturan PPh untuk uang muka lewat API, sehingga tidak bisa diterapkan. Isi "Tidak"/kosongkan, lalu atur PPh langsung di Accurate bila perlu.');
   }
   const taxTypeRaw = cell(rawRow, columnMapping, "taxType");
+  const taxTransactionRaw = cell(rawRow, columnMapping, "taxTransaction");
+  if (taxTransactionRaw !== undefined && taxTypeRaw === undefined) {
+    throw new Error('Tax Transaction terisi tetapi Tax Type kosong — Accurate mengabaikan Tax Transaction bila Tax Type tidak diisi. Isi Tax Type ("Faktur Pajak" atau "Dokumen Tertentu"), atau kosongkan Tax Transaction.');
+  }
   if (taxTypeRaw !== undefined) {
-    throw new Error(`Kolom Tax Type berisi "${String(taxTypeRaw).trim()}" — Accurate mengabaikan Tax Type untuk uang muka lewat API (tipe pajak default yang dipakai). Kosongkan kolom ini; ubah tipe pajak langsung di Accurate bila perlu.`);
+    payload.documentCode = resolveCtasValue(taxTypeRaw, DOCUMENT_CODE_LABELS, "Tax Type", '"Faktur Pajak" atau "Dokumen Tertentu"');
+  }
+  if (taxTransactionRaw !== undefined) {
+    payload.taxType = resolveCtasValue(taxTransactionRaw, TAX_TRANSACTION_LABELS, "Tax Transaction", '"Kepada Selain Pemungut PPN" atau "Kepada Pemungut PPN Selain Instansi Pemerintah"');
   }
 
   const taxDateRaw = cell(rawRow, columnMapping, "taxDate");
@@ -208,8 +242,8 @@ export function buildSalesDownPaymentPayload(rawRow: Record<string, unknown>, co
   const inclusiveRaw = cell(rawRow, columnMapping, "inclusiveTax");
   const isTaxable = taxableRaw === undefined ? false : toYesNo(taxableRaw, columnOf(columnMapping, "isTaxable") ?? "Taxable");
   const inclusiveTax = inclusiveRaw === undefined ? false : toYesNo(inclusiveRaw, columnOf(columnMapping, "inclusiveTax") ?? "Inclusive Tax");
-  if (!isTaxable && (inclusiveTax || payload.taxNumber !== undefined || payload.taxDate !== undefined)) {
-    throw new Error('Inclusive Tax / Tax Number / Tax Date diisi tetapi Taxable bukan "Ya" — Accurate akan mengabaikannya diam-diam. Isi Taxable = Ya, atau kosongkan kolom pajak.');
+  if (!isTaxable && (inclusiveTax || payload.taxNumber !== undefined || payload.taxDate !== undefined || payload.documentCode !== undefined)) {
+    throw new Error('Inclusive Tax / Tax Number / Tax Date / Tax Type / Tax Transaction diisi tetapi Taxable bukan "Ya" — Accurate akan mengabaikannya diam-diam. Isi Taxable = Ya, atau kosongkan kolom pajak.');
   }
   if (taxableRaw !== undefined) payload.isTaxable = isTaxable;
   if (isTaxable) payload.inclusiveTax = inclusiveTax;

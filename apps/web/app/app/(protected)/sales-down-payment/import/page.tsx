@@ -38,8 +38,9 @@ const ACCURATE_FIELDS = [
   { value: "taxDate", label: "Tax Date" },
   { value: "fiscalRate", label: "Fiscal Rate" },
   { value: "toAddress", label: "Address (alamat penagihan)" },
-  { value: "pph", label: "PPh (belum didukung Accurate — kosongkan/Tidak)" },
-  { value: "taxType", label: "Tax Type (belum didukung Accurate — kosongkan)" },
+  { value: "pph", label: "PPh (tidak bisa lewat API Accurate — kosongkan/Tidak, atur di Accurate)" },
+  { value: "taxType", label: "Tax Type (Faktur Pajak / Dokumen Tertentu)" },
+  { value: "taxTransaction", label: "Tax Transaction (Kepada Selain Pemungut PPN, dst — wajib bersama Tax Type)" },
 ] as const;
 
 type UploadValues = ExcelUploadValues;

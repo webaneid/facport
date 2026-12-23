@@ -406,8 +406,8 @@ export const salesOrderCloseTemplateGuide: TemplateFieldGuide[] = [
 ];
 
 // § Fase 244 — Sales Down Payment (Uang Muka Penjualan): 1 baris = 1 uang muka baru (create-down-payment.do). Pelanggan WAJIB sudah ada di Accurate.
-// Urutan & nama kolom MENGIKUTI template client ("template_uang_muka_penjualan (Update).xlsx", 2026-12-23). Pajak: pajak default Accurate (PPN); "PPh" dan "Tax Type"
-// ada di template client tetapi TIDAK bisa diterapkan lewat API Accurate (tidak ada field / diabaikan) → baris ditolak bila terisi (bukan diabaikan diam-diam).
+// Urutan & nama kolom MENGIKUTI template client ("template_uang_muka_penjualan (Update).xlsx", 2026-12-23). Pajak: pajak default Accurate (PPN); "PPh" ada di template
+// client tetapi TIDAK bisa diterapkan lewat API Accurate (tak ada field, konfirmasi support 2026-12-24) → baris ditolak bila "Ya". "Tax Type"/"Tax Transaction" BISA (nilai CTAS_, uji nyata dev 2026-12-24).
 export const salesDownPaymentTemplateGuide: TemplateFieldGuide[] = [
   { column: "Date", required: true, format: DATE_FORMAT, example: "23/12/2026", description: "Tanggal uang muka, tidak boleh sebelum tanggal mulai data perusahaan di Accurate (header lain: \"Transaction Date\", \"Tanggal\")." },
   { column: "Customer No", required: true, example: "C.00001", description: "Nomor pelanggan PERSIS seperti di Accurate (pelanggan harus sudah ada)." },
@@ -425,7 +425,8 @@ export const salesDownPaymentTemplateGuide: TemplateFieldGuide[] = [
   { column: "Include Tax", required: false, example: "Tidak", description: "\"Ya\" = nominal sudah termasuk pajak; \"Tidak\" = pajak ditambahkan di atas nominal. Hanya bila Taxable = Ya." },
   { column: "PPh", required: false, example: "Tidak", description: "Kosongkan atau isi \"Tidak\". Accurate tidak menyediakan pengaturan PPh untuk uang muka lewat API; bila diisi \"Ya\" baris ditolak. Atur PPh langsung di Accurate bila perlu." },
   { column: "Tax Date", required: false, format: DATE_FORMAT, example: "23/12/2026", description: "Tanggal pencatatan pajak (opsional). Hanya bila Taxable = Ya." },
-  { column: "Tax Type", required: false, example: "", description: "Kosongkan. Accurate mengabaikan Tax Type untuk uang muka lewat API (tipe pajak default dipakai); bila diisi baris ditolak. Ubah tipe pajak langsung di Accurate bila perlu." },
+  { column: "Tax Type", required: false, example: "Faktur Pajak", description: "Jenis dokumen pajak: \"Faktur Pajak\" atau \"Dokumen Tertentu\" (boleh juga nilai Accurate CTAS_INVOICE / CTAS_DELIVERY). Hanya bila Taxable = Ya. Untuk \"Faktur Pajak\", data wajib pajak (NPWP) pelanggan WAJIB sudah dilengkapi di Accurate — bila belum, baris ditolak Accurate. Kosong = jenis dokumen default Accurate." },
+  { column: "Tax Transaction", required: false, example: "Kepada Selain Pemungut PPN", description: "Jenis transaksi pajak: \"Kepada Selain Pemungut PPN\" atau \"Kepada Pemungut PPN Selain Instansi Pemerintah\" (boleh juga nilai Accurate berawalan CTAS_KEPADA_). WAJIB disertai Tax Type — tanpa Tax Type, baris ditolak (Accurate mengabaikannya diam-diam). Kosong = default Accurate." },
   { column: "Tax Number", required: false, example: "010.000-26.00000001", description: "Nomor faktur pajak (opsional; kosong = otomatis sesuai pengaturan Accurate). Hanya bila Taxable = Ya." },
   { column: "SO Number", required: false, example: "SO.2026.12.00001", description: "Nomor Pesanan Penjualan di Accurate yang ingin ditautkan (harus sudah ada)." },
 ];

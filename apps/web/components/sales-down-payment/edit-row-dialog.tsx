@@ -43,8 +43,9 @@ const FIELD_HINTS: Record<string, string> = {
   taxNumber: "Nomor faktur pajak (hanya bila Taxable = Ya)",
   fiscalRate: "Kurs pajak, angka lebih dari 0 (mata uang asing)",
   toAddress: "Alamat penagihan (teks bebas)",
-  pph: 'Kosongkan atau "Tidak" — PPh belum didukung Accurate untuk uang muka',
-  taxType: "Kosongkan — Accurate mengabaikan Tax Type untuk uang muka",
+  pph: 'Kosongkan atau "Tidak" — PPh tidak bisa diisi lewat API Accurate; atur langsung di Accurate',
+  taxType: '"Faktur Pajak" atau "Dokumen Tertentu" (hanya bila Taxable = Ya; Faktur Pajak butuh NPWP pelanggan di Accurate)',
+  taxTransaction: '"Kepada Selain Pemungut PPN" atau "Kepada Pemungut PPN Selain Instansi Pemerintah" — wajib bersama Tax Type',
 };
 
 function toDisplayDate(value: unknown): string {
