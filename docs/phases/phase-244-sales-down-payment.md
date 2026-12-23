@@ -1,6 +1,6 @@
 # Fase 244 — Modul Sales Down Payment (Uang Muka Penjualan)
 
-**Status:** In Progress — Tahap 0, A (API), B (web), uji browser selesai 2026-12-23; sisa security review formal + keputusan rilis
+**Status:** In Progress — Tahap 0, A (API), B (web), uji browser selesai 2026-12-23; security review selesai (tanpa temuan Critical/High/Medium); sisa keputusan rilis + tes penuh pra-rilis
 **Mulai:** 2026-12-23
 **Selesai:** YYYY-MM-DD
 
@@ -68,3 +68,17 @@ bukan kelupaan)
 
 ## Penyesuaian template client (2026-12-23)
 Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom; nama & urutan jadi template unduhan; + Fiscal Rate & Address). PPh=Ya dan Tax Type ditolak jelas karena Accurate tidak menerapkannya. Keputusan: tetap modul terpisah berpaket sendiri. Detail: `architecture-sales-down-payment.md` § Template client.
+
+## Security Review (2026-12-23, skill `security-review`; file: route, mapping, client Accurate, worker case, halaman/dialog web)
+✅ Lolos
+- Route: 10 endpoint, semuanya `permission: "import.create"` + `moduleAccess: "sales_down_payment"` (10/10, via plugin terpusat, bukan cek manual); semua body/params/query berskema Elysia, tanpa `t.Any`.
+- Kepemilikan: 7 endpoint ber-`:batchId` memakai `batchInScope(batch, subscription, "sales_down_payment")` (data kerja milik Data Usaha, ADR-0056); daftar memakai `batchesInScope`; hapus riwayat hanya pemilik Data Usaha (`DELETE_OWNER_ONLY`); Retry memakai klaim atomik `claimBatchForRetry` (BATCH_BUSY); confirm & retry mengecek scope Accurate + kuota trial.
+- Unggahan: MIME dibatasi (.xlsx/.xls), maks 10 MB, maks 10.000 baris; nama berkas dipotong 255 dan disanitasi saat dipakai ulang di unduhan.
+- Pemetaan kolom divalidasi terhadap daftar field resmi modul; payload ke Accurate dibangun dari WHITELIST field eksplisit di `buildSalesDownPaymentPayload` (tidak ada field sembarang dari Excel yang diteruskan).
+- Tanpa SQL mentah, tanpa `process.env`/secret/`console.*` di file baru; tanpa `dangerouslySetInnerHTML`/`eval` di web; verifikasi timeout memakai `URLSearchParams` (nomor ter-encode).
+- Tidak ada berkas rahasia/akun uji ikut commit; data uji lokal (akun, paket, salinan koneksi) sudah dihapus dari DB dev.
+⚠️ Perlu diperbaiki: tidak ada.
+❓ Catatan (Low, diterima, tidak diperbaiki sekarang)
+- Teks bebas (Note, Address, PO No., nama cabang/termin) tidak dibatasi panjangnya di Facport; Accurate yang memvalidasi dan galatnya diteruskan (pola sama modul lain; ukuran file sudah dibatasi 10 MB).
+- Throttle unggah/konfirmasi bergantung pada pembatas global yang sama dengan 26 modul lain.
+- Halaman admin & dialog hapus disalin dari modul Tutup Pesanan (sudah diaudit Fase 231); belum diuji di browser.
