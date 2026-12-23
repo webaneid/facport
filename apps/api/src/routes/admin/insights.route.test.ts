@@ -11,6 +11,14 @@ const app = makeTestApp(adminInsightsRoute);
 const get = (cookie: string | null, path: string) => app.handle(new Request(`http://localhost/admin/insights${path}`, { headers: cookie ? { cookie } : {} }));
 const json = async <T>(res: Response) => (await res.json()) as T;
 
+// § BOM UTF-8 dibaca dari BYTE, bukan dari `res.text()`: Bun terbaru mengikuti spesifikasi fetch (`text()` MEMBUANG BOM), Bun lama tidak — tes lama yang
+// mengandalkan karakter pertama = BOM gagal di CI (bun-version: latest) padahal lulus lokal. Cara ini sama di semua versi.
+async function readCsv(res: Response): Promise<{ hadBom: boolean; text: string }> {
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const hadBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  return { hadBom, text: new TextDecoder("utf-8", { ignoreBOM: false }).decode(bytes) }; // decode() membuang BOM bila ada
+}
+
 describe("izin", () => {
   test("tanpa login 401; customer 403; Super Admin dan Admin (staff) 200 — untuk setiap endpoint E1", async () => {
     const customer = await loginAs(app, "customer");
@@ -648,9 +656,9 @@ describe("GET /export/:report (CSV, D5)", () => {
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(res.headers.get("x-export-rows")).toBe("2");
     expect(res.headers.get("x-export-truncated")).toBe("false");
-    const text = await res.text();
-    expect(text.charCodeAt(0)).toBe(0xfeff);
-    const lines = csvLines(text.slice(1));
+    const { hadBom, text } = await readCsv(res);
+    expect(hadBom).toBe(true);
+    const lines = csvLines(text);
     expect(lines).toHaveLength(3); // header + 2 baris
     expect(lines[0]).toBe("Nama,Email,Perusahaan,Telepon,WhatsApp,Tipe,Jenis akun,Nonaktif,Data Usaha,Terhubung Accurate,Fitur aktif,Berakhir terdekat,Terdaftar");
     const evil = lines.find((l) => l.includes("HYPERLINK"))!;
@@ -671,7 +679,7 @@ describe("GET /export/:report (CSV, D5)", () => {
     const header = async (path: string) => {
       const res = await get(staff.cookie, path);
       expect(res.status).toBe(200);
-      return csvLines((await res.text()).slice(1))[0]!;
+      return csvLines((await readCsv(res)).text)[0]!;
     };
     expect(await header("/export/feature-users?moduleKey=other_deposit")).toBe("Fitur,Nama,Email,Perusahaan,Telepon,WhatsApp,Data Usaha,Paket,Mulai,Berakhir,Perpanjangan terjadwal");
     expect(await header("/export/new?from=2020-03-01&to=2020-03-31")).toBe("Nama,Email,Perusahaan,Telepon,WhatsApp,Pelanggan baru,Mulai pertama,Fitur,Data Usaha,Mulai,Berakhir");
