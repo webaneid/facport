@@ -67,7 +67,7 @@ bukan kelupaan)
 - Temuan kecil (bukan bug modul): urutan field di dialog edit mengikuti urutan data tersimpan (Taxable muncul di atas), perilaku sama dengan modul lain.
 
 ## Penyesuaian template client (2026-12-23)
-Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom; nama & urutan jadi template unduhan; + Fiscal Rate & Address). PPh=Ya dan Tax Type ditolak jelas karena Accurate tidak menerapkannya. Keputusan: tetap modul terpisah berpaket sendiri. Detail: `architecture-sales-down-payment.md` § Template client.
+Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom; nama & urutan jadi template unduhan; + Fiscal Rate & Address). PPh=Ya ditolak jelas (Accurate tak punya field PPh untuk uang muka). Keputusan: tetap modul terpisah berpaket sendiri. Detail: `architecture-sales-down-payment.md` § Template client.
 
 ## Security Review (2026-12-23, skill `security-review`; file: route, mapping, client Accurate, worker case, halaman/dialog web)
 ✅ Lolos
@@ -82,3 +82,6 @@ Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom;
 - Teks bebas (Note, Address, PO No., nama cabang/termin) tidak dibatasi panjangnya di Facport; Accurate yang memvalidasi dan galatnya diteruskan (pola sama modul lain; ukuran file sudah dibatasi 10 MB).
 - Throttle unggah/konfirmasi bergantung pada pembatas global yang sama dengan 26 modul lain.
 - Halaman admin & dialog hapus disalin dari modul Tutup Pesanan (sudah diaudit Fase 231); belum diuji di browser.
+
+## Tambahan 2026-12-24 — Tax Type + Tax Transaction diaktifkan (setelah jawaban support Accurate)
+Support Accurate: PPh tidak bisa lewat API (edit di Accurate); `documentCode`/`taxType` BISA bila nilainya berawalan `CTAS_`. Uji nyata dev membuktikannya (detail & tabel di `architecture-sales-down-payment.md` § Template client). Perubahan: kolom "Tax Type" → `documentCode` ("Faktur Pajak"→`CTAS_INVOICE`, "Dokumen Tertentu"→`CTAS_DELIVERY`, nilai `CTAS_…` langsung diterima); kolom baru "Tax Transaction" → `taxType` Accurate; Tax Transaction tanpa Tax Type ditolak (Accurate mengabaikannya diam-diam); wajib Taxable=Ya. Template unduhan: 20 kolom (Tax Transaction setelah Tax Type; 17 pertama tetap urutan client). Tes mapping 21 lulus; typecheck bersih; uji e2e builder+klien nyata di Accurate dev lulus. Catatan operasional untuk client: "Faktur Pajak" butuh NPWP pelanggan sudah terisi di Accurate; PPh ditambah manual di Accurate setelah import.

@@ -122,11 +122,36 @@ describe("template client (template_uang_muka_penjualan (Update).xlsx)", () => {
     });
   });
 
-  test("PPh = Ya dan Tax Type terisi DITOLAK jelas (Accurate tak bisa menerapkan; bukan diabaikan diam-diam)", () => {
+  test("PPh = Ya DITOLAK jelas (Accurate tak punya field PPh untuk uang muka; bukan diabaikan diam-diam)", () => {
     const row = { Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100 };
     expect(() => buildSalesDownPaymentPayload({ ...row, PPh: "Ya" }, clientMapping)).toThrow(/PPh/);
-    expect(() => buildSalesDownPaymentPayload({ ...row, "Tax Type": "Faktur Pajak" }, clientMapping)).toThrow(/Tax Type/);
     expect(buildSalesDownPaymentPayload({ ...row, PPh: "Tidak", "Tax Type": "" }, clientMapping).dpAmount).toBe(100);
+  });
+
+  test("Tax Type 'Faktur Pajak' (contoh template client) → documentCode CTAS_INVOICE; 'Dokumen Tertentu' → CTAS_DELIVERY", () => {
+    const row = { Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100, Taxable: "Ya" };
+    expect(buildSalesDownPaymentPayload({ ...row, "Tax Type": "Faktur Pajak" }, clientMapping).documentCode).toBe("CTAS_INVOICE");
+    expect(buildSalesDownPaymentPayload({ ...row, "Tax Type": " dokumen  tertentu " }, clientMapping).documentCode).toBe("CTAS_DELIVERY");
+    expect(buildSalesDownPaymentPayload({ ...row, "Tax Type": "ctas_invoice" }, clientMapping).documentCode).toBe("CTAS_INVOICE");
+  });
+
+  test("Tax Transaction + Tax Type → taxType Accurate; label manusia dan nilai CTAS_ langsung diterima", () => {
+    const m = { ...clientMapping, "Tax Transaction": "taxTransaction" };
+    const row = { Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100, Taxable: "Ya", "Tax Type": "Faktur Pajak" };
+    const a = buildSalesDownPaymentPayload({ ...row, "Tax Transaction": "Kepada Selain Pemungut PPN" }, m);
+    expect(a.taxType).toBe("CTAS_KEPADA_SELAIN_PEMUNGUT_PPN");
+    const b = buildSalesDownPaymentPayload({ ...row, "Tax Transaction": "Kepada Pemungut PPN Selain Instansi Pemerintah" }, m);
+    expect(b.taxType).toBe("CTAS_KEPADA_PEMUNGUT_PPN_SELAIN_INSTANSI_PEMERINTAH");
+    expect(buildSalesDownPaymentPayload({ ...row, "Tax Transaction": "CTAS_KEPADA_SELAIN_PEMUNGUT_PPN" }, m).taxType).toBe("CTAS_KEPADA_SELAIN_PEMUNGUT_PPN");
+  });
+
+  test("Tax Transaction tanpa Tax Type DITOLAK (Accurate mengabaikannya diam-diam); nilai tak dikenal ditolak; tanpa Taxable ditolak", () => {
+    const m = { ...clientMapping, "Tax Transaction": "taxTransaction" };
+    const row = { Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100, Taxable: "Ya" };
+    expect(() => buildSalesDownPaymentPayload({ ...row, "Tax Transaction": "Kepada Selain Pemungut PPN" }, m)).toThrow(/Tax Type kosong/);
+    expect(() => buildSalesDownPaymentPayload({ ...row, "Tax Type": "Faktur" }, m)).toThrow(/tidak dikenali/);
+    expect(() => buildSalesDownPaymentPayload({ ...row, "Tax Type": "Faktur Pajak", "Tax Transaction": "ngawur" }, m)).toThrow(/tidak dikenali/);
+    expect(() => buildSalesDownPaymentPayload({ ...row, Taxable: "Tidak", "Tax Type": "Faktur Pajak" }, m)).toThrow(/Taxable/);
   });
 
   test("Fiscal Rate harus angka > 0", () => {
