@@ -95,6 +95,45 @@ describe("registrasi modul", () => {
     const known = new Set(Object.keys(salesDownPaymentMapping.defaultColumnMap));
     for (const col of salesDownPaymentTemplateGuide) expect(known.has(col.column)).toBe(true);
     const required = salesDownPaymentTemplateGuide.filter((c) => c.required).map((c) => c.column);
-    expect(required).toEqual(["Customer No", "DP Amount", "Transaction Date"]);
+    expect(required).toEqual(["Date", "Customer No", "Down Payment"]);
+  });
+});
+
+describe("template client (template_uang_muka_penjualan (Update).xlsx)", () => {
+  const clientHeaders = ["Date", "Customer No", "Invoice No # *", "Currency", "Rate", "Fiscal Rate", "Termin", "Address", "Branch", "Note", "Down Payment", "PO No.", "Taxable", "Include Tax", "PPh", "Tax Date", "Tax Type"];
+  const clientMapping = Object.fromEntries(clientHeaders.map((h) => [h, salesDownPaymentMapping.defaultColumnMap[h]!]));
+
+  test("ke-17 header template client terpetakan otomatis", () => {
+    for (const h of clientHeaders) expect(salesDownPaymentMapping.defaultColumnMap[h]).toBeDefined();
+    expect(clientMapping["Down Payment"]).toBe("dpAmount");
+    expect(clientMapping["Invoice No # *"]).toBe("number");
+    expect(clientMapping["Termin"]).toBe("paymentTermName");
+    expect(clientMapping["Address"]).toBe("toAddress");
+  });
+
+  test("baris template client (tanpa PPh Ya / Tax Type) → payload lengkap", () => {
+    const p = buildSalesDownPaymentPayload(
+      { Date: "23/12/2026", "Customer No": "C.00001", "Invoice No # *": "DP-1", Currency: "IDR", Rate: 1, "Fiscal Rate": 1, Termin: "C.O.D", Address: "AIMAS", Branch: "Kantor Pusat", Note: "uji", "Down Payment": 100000, "PO No.": "PO-1", Taxable: "Ya", "Include Tax": "Tidak", PPh: "Tidak", "Tax Date": "23/12/2026" },
+      clientMapping,
+    );
+    expect(p).toEqual({
+      customerNo: "C.00001", dpAmount: 100000, transDate: "23/12/2026", number: "DP-1", description: "uji", branchName: "Kantor Pusat", currencyCode: "IDR", rate: 1, fiscalRate: 1,
+      toAddress: "AIMAS", poNumber: "PO-1", paymentTermName: "C.O.D", isTaxable: true, inclusiveTax: false, taxDate: "23/12/2026",
+    });
+  });
+
+  test("PPh = Ya dan Tax Type terisi DITOLAK jelas (Accurate tak bisa menerapkan; bukan diabaikan diam-diam)", () => {
+    const row = { Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100 };
+    expect(() => buildSalesDownPaymentPayload({ ...row, PPh: "Ya" }, clientMapping)).toThrow(/PPh/);
+    expect(() => buildSalesDownPaymentPayload({ ...row, "Tax Type": "Faktur Pajak" }, clientMapping)).toThrow(/Tax Type/);
+    expect(buildSalesDownPaymentPayload({ ...row, PPh: "Tidak", "Tax Type": "" }, clientMapping).dpAmount).toBe(100);
+  });
+
+  test("Fiscal Rate harus angka > 0", () => {
+    expect(() => buildSalesDownPaymentPayload({ Date: "23/12/2026", "Customer No": "C1", "Down Payment": 1, "Fiscal Rate": 0 }, clientMapping)).toThrow(/Fiscal Rate/);
+  });
+
+  test("template unduhan kita memakai nama kolom client dan urutan sama", () => {
+    expect(salesDownPaymentTemplateGuide.slice(0, 17).map((c) => c.column)).toEqual(["Date", "Customer No", "Invoice No", "Currency", "Rate", "Fiscal Rate", "Termin", "Address", "Branch", "Note", "Down Payment", "PO No.", "Taxable", "Include Tax", "PPh", "Tax Date", "Tax Type"]);
   });
 });

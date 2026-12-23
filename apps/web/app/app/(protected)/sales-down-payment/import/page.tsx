@@ -36,6 +36,10 @@ const ACCURATE_FIELDS = [
   { value: "inclusiveTax", label: "Inclusive Tax (Ya/Tidak)" },
   { value: "taxNumber", label: "Tax Number" },
   { value: "taxDate", label: "Tax Date" },
+  { value: "fiscalRate", label: "Fiscal Rate" },
+  { value: "toAddress", label: "Address (alamat penagihan)" },
+  { value: "pph", label: "PPh (belum didukung Accurate — kosongkan/Tidak)" },
+  { value: "taxType", label: "Tax Type (belum didukung Accurate — kosongkan)" },
 ] as const;
 
 type UploadValues = ExcelUploadValues;

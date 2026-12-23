@@ -65,3 +65,6 @@ bukan kelupaan)
 - Belum diuji di browser: halaman admin (tampilan baris batch), hapus riwayat, tombol Download Baris Gagal, Edit Semua (Tabel). Tampilan admin & dialog hapus disalin dari modul Tutup Pesanan yang sudah diaudit; typecheck & lint bersih.
 - Dokumen uji tertinggal di Accurate dev: `UJIDP-BR-1..3`, `UJIDP-E2E-1`, serta uang muka Tahap 0 (`UJIDP-*`).
 - Temuan kecil (bukan bug modul): urutan field di dialog edit mengikuti urutan data tersimpan (Taxable muncul di atas), perilaku sama dengan modul lain.
+
+## Penyesuaian template client (2026-12-23)
+Excel disesuaikan dengan `template_uang_muka_penjualan (Update).xlsx` (17 kolom; nama & urutan jadi template unduhan; + Fiscal Rate & Address). PPh=Ya dan Tax Type ditolak jelas karena Accurate tidak menerapkannya. Keputusan: tetap modul terpisah berpaket sendiri. Detail: `architecture-sales-down-payment.md` § Template client.

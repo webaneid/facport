@@ -41,6 +41,10 @@ const FIELD_HINTS: Record<string, string> = {
   isTaxable: 'Isi "Ya" bila kena pajak, "Tidak" bila tidak',
   inclusiveTax: 'Isi "Ya" bila nominal sudah termasuk pajak (hanya bila Taxable = Ya)',
   taxNumber: "Nomor faktur pajak (hanya bila Taxable = Ya)",
+  fiscalRate: "Kurs pajak, angka lebih dari 0 (mata uang asing)",
+  toAddress: "Alamat penagihan (teks bebas)",
+  pph: 'Kosongkan atau "Tidak" — PPh belum didukung Accurate untuk uang muka',
+  taxType: "Kosongkan — Accurate mengabaikan Tax Type untuk uang muka",
 };
 
 function toDisplayDate(value: unknown): string {

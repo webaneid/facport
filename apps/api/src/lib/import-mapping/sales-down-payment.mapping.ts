@@ -23,13 +23,21 @@ export const salesDownPaymentMapping = {
     inclusiveTax: "inclusiveTax",
     taxNumber: "taxNumber",
     taxDate: "taxDate",
+    fiscalRate: "fiscalRate",
+    toAddress: "toAddress",
+    // Dikenali dari template client tetapi TIDAK dikirim ke Accurate (lihat `buildSalesDownPaymentPayload`): Accurate tidak punya field PPh untuk uang muka,
+    // dan `documentCode`/`taxType` diterima tanpa galat tetapi DIABAIKAN (uji nyata 2026-12-23).
+    pph: "pph",
+    taxType: "taxType",
   } as const,
   // Nama kolom Inggris (konsisten modul lain) + alias Indonesia umum.
   defaultColumnMap: {
+    // § Nama kolom mengikuti template client "template_uang_muka_penjualan (Update).xlsx" (2026-12-23); alias lama tetap dikenali.
     "Customer No": "customerNo",
     "Nomor Pelanggan": "customerNo",
     "No Pelanggan": "customerNo",
     "DP Amount": "dpAmount",
+    "Down Payment": "dpAmount",
     "Down Payment Amount": "dpAmount",
     "Nilai Uang Muka": "dpAmount",
     "Nominal Uang Muka": "dpAmount",
@@ -37,24 +45,36 @@ export const salesDownPaymentMapping = {
     "Trans Date": "transDate",
     "Date": "transDate",
     "Tanggal": "transDate",
+    "Invoice No # *": "number",
+    "Invoice No": "number",
     "DP Number": "number",
     "Down Payment No": "number",
     "Nomor Uang Muka": "number",
     "Description": "description",
+    "Note": "description",
     "Keterangan": "description",
     "Branch": "branchName",
     "Cabang": "branchName",
+    "Currency": "currencyCode",
     "Currency Code": "currencyCode",
     "Rate": "rate",
     "Kurs": "rate",
+    "Fiscal Rate": "fiscalRate",
+    "Address": "toAddress",
+    "Alamat": "toAddress",
+    "PO No.": "poNumber",
     "PO Number": "poNumber",
     "SO Number": "soNumber",
     "Sales Order No": "soNumber",
+    "Termin": "paymentTermName",
     "Payment Term": "paymentTermName",
     "Syarat Pembayaran": "paymentTermName",
     "Taxable": "isTaxable",
     "Kena Pajak": "isTaxable",
+    "Include Tax": "inclusiveTax",
     "Inclusive Tax": "inclusiveTax",
+    "PPh": "pph",
+    "Tax Type": "taxType",
     "Tax Number": "taxNumber",
     "Nomor Faktur Pajak": "taxNumber",
     "Tax Date": "taxDate",
@@ -73,6 +93,8 @@ export type SalesDownPaymentPayload = {
   branchName?: string;
   currencyCode?: string;
   rate?: number;
+  fiscalRate?: number;
+  toAddress?: string;
   poNumber?: string;
   soNumber?: string;
   paymentTermName?: string;
@@ -146,7 +168,7 @@ export function buildSalesDownPaymentPayload(rawRow: Record<string, unknown>, co
 
   const payload: SalesDownPaymentPayload = { customerNo, dpAmount, transDate };
 
-  for (const field of ["number", "description", "branchName", "currencyCode", "poNumber", "soNumber", "paymentTermName", "taxNumber"] as const) {
+  for (const field of ["number", "description", "branchName", "currencyCode", "poNumber", "soNumber", "paymentTermName", "taxNumber", "toAddress"] as const) {
     const raw = cell(rawRow, columnMapping, field);
     if (raw !== undefined) payload[field] = String(raw).trim();
   }
@@ -156,6 +178,23 @@ export function buildSalesDownPaymentPayload(rawRow: Record<string, unknown>, co
     const rate = typeof rateRaw === "number" ? rateRaw : Number(String(rateRaw).trim());
     if (!Number.isFinite(rate) || rate <= 0) throw new Error(`Rate "${String(rateRaw).trim()}" harus angka lebih dari 0.`);
     payload.rate = rate;
+  }
+
+  const fiscalRaw = cell(rawRow, columnMapping, "fiscalRate");
+  if (fiscalRaw !== undefined) {
+    const fiscalRate = typeof fiscalRaw === "number" ? fiscalRaw : Number(String(fiscalRaw).trim());
+    if (!Number.isFinite(fiscalRate) || fiscalRate <= 0) throw new Error(`Fiscal Rate "${String(fiscalRaw).trim()}" harus angka lebih dari 0.`);
+    payload.fiscalRate = fiscalRate;
+  }
+
+  // Kolom template client yang tidak bisa diterapkan Accurate: tolak JELAS (bukan diabaikan diam-diam) bila berisi sesuatu yang bermakna.
+  const pphRaw = cell(rawRow, columnMapping, "pph");
+  if (pphRaw !== undefined && toYesNo(pphRaw, columnOf(columnMapping, "pph") ?? "PPh")) {
+    throw new Error('Kolom PPh berisi "Ya" — Accurate tidak menyediakan pengaturan PPh untuk uang muka lewat API, sehingga tidak bisa diterapkan. Isi "Tidak"/kosongkan, lalu atur PPh langsung di Accurate bila perlu.');
+  }
+  const taxTypeRaw = cell(rawRow, columnMapping, "taxType");
+  if (taxTypeRaw !== undefined) {
+    throw new Error(`Kolom Tax Type berisi "${String(taxTypeRaw).trim()}" — Accurate mengabaikan Tax Type untuk uang muka lewat API (tipe pajak default yang dipakai). Kosongkan kolom ini; ubah tipe pajak langsung di Accurate bila perlu.`);
   }
 
   const taxDateRaw = cell(rawRow, columnMapping, "taxDate");
