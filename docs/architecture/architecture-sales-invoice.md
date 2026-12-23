@@ -518,3 +518,10 @@ Ada customer Facport yang memakai fitur uang muka. Dari spesifikasi API (`docs/r
 - Scope OAuth: sama, `sales_invoice_save` (snapshot scope) — customer tidak perlu otorisasi ulang.
 - Membayar faktur uang muka: lewat Sales Receipt biasa (faktur dengan nomor).
 - **Belum ada:** import untuk MEMBUAT uang muka (modul baru kecil bila diminta). Ditunda sampai client menjawab kebutuhannya: memotong uang muka di faktur (sudah ada) atau membuat uang muka dari Excel. Bila ada kendala di kolom Nomor Invoice Uang Muka, minta pesan error-nya.
+
+**Uji nyata 2026-12-23 (Accurate dev) — `create-down-payment.do` + dipakai di Fase 228:**
+- `POST sales-invoice/create-down-payment.do` `{customerNo:"C228", dpAmount:500, transDate:"23/12/2026", number:"UJIDP-CREATE-1", description}` → diterima. Detail: `invoiceDp: true`, `totalAmount 500`, `primeOwing 500`, status Belum Lunas, tanpa `detailItem`. `number` eksplisit dihormati. Respons memuat `journalDpId`.
+- Dipakai lewat `sales-invoice/save.do` (item 5 x 200 = 1.000, `detailDownPayment:[{invoiceNumber:"UJIDP-CREATE-1", paymentAmount:200}]`) → faktur total 1.000, sisa (`primeOwing`) **800**; `detailDownPayment` terbaca 200. Jadi uang muka yang DIBUAT lewat endpoint ini cocok dengan fitur memakai (Fase 228) tanpa perubahan.
+- Pencatatan sisi uang muka: `primeOwing` uang muka tetap 500 sesudah dipakai (bukan turun); jangan jadikan itu penanda "sudah terpakai".
+- Dokumen uji tertinggal di dev: `UJIDP-CREATE-1`, `UJIDP-USE-1` (tak ada scope hapus).
+- Status keputusan: modul import untuk MEMBUAT uang muka belum dibangun; menunggu jawaban client (butuh membuat, atau cukup memotong).
