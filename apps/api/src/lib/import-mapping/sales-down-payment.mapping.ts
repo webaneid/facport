@@ -216,3 +216,15 @@ export function buildSalesDownPaymentPayload(rawRow: Record<string, unknown>, co
 
   return payload;
 }
+
+/**
+ * Baris "TOTAL KESELURUHAN" (rumus =SUM) di bagian bawah template client BUKAN data: sel pertama berawalan "TOTAL" dan kolom Customer No kosong.
+ * Dilewati saat unggah supaya tidak muncul sebagai baris gagal palsu. Baris data sungguhan selalu punya Customer No, jadi tidak ikut terbuang.
+ */
+export function isSalesDownPaymentTotalRow(rawRow: Record<string, unknown>, columnMapping: Record<string, string>): boolean {
+  const customerColumn = columnOf(columnMapping, "customerNo");
+  const customer = customerColumn ? rawRow[customerColumn] : undefined;
+  if (customer !== undefined && customer !== null && String(customer).trim() !== "") return false;
+  const firstText = Object.values(rawRow).find((v) => typeof v === "string" && v.trim() !== "");
+  return typeof firstText === "string" && /^total\b/i.test(firstText.trim());
+}

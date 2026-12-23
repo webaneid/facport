@@ -9,7 +9,7 @@ import { checkSubscriptionScopes } from "../lib/accurate-scope-check";
 import { ownsDataUsaha } from "../lib/data-usaha";
 import { parseExcelBuffer, generateTemplateBuffer, generateFailedRowsBuffer, sanitizeFilenamePart } from "../lib/excel";
 import { buildDataCheck } from "../lib/data-check";
-import { salesDownPaymentMapping } from "../lib/import-mapping/sales-down-payment.mapping";
+import { salesDownPaymentMapping, isSalesDownPaymentTotalRow } from "../lib/import-mapping/sales-down-payment.mapping";
 import { salesDownPaymentTemplateGuide } from "../lib/import-mapping/template-guide";
 import { JOBS } from "../lib/queue";
 import { checkTrialRowBudget } from "../lib/trial";
@@ -96,6 +96,10 @@ export const salesDownPaymentImportRoute = new Elysia()
         set.status = 400;
         return { code: "INVALID_EXCEL_FILE" };
       }
+
+      // § template client punya baris "TOTAL KESELURUHAN" di bawah — bukan data, dilewati (lihat `isSalesDownPaymentTotalRow`).
+      const detectedMapping = suggestMapping(headers);
+      rows = rows.filter((row) => !isSalesDownPaymentTotalRow(row, detectedMapping));
 
       if (rows.length === 0) {
         set.status = 400;

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { buildSalesDownPaymentPayload, salesDownPaymentMapping } from "./sales-down-payment.mapping";
+import { buildSalesDownPaymentPayload, salesDownPaymentMapping, isSalesDownPaymentTotalRow } from "./sales-down-payment.mapping";
 import { scopesForModules } from "../accurate-scopes";
 import { salesDownPaymentTemplateGuide } from "./template-guide";
 
@@ -135,5 +135,16 @@ describe("template client (template_uang_muka_penjualan (Update).xlsx)", () => {
 
   test("template unduhan kita memakai nama kolom client dan urutan sama", () => {
     expect(salesDownPaymentTemplateGuide.slice(0, 17).map((c) => c.column)).toEqual(["Date", "Customer No", "Invoice No", "Currency", "Rate", "Fiscal Rate", "Termin", "Address", "Branch", "Note", "Down Payment", "PO No.", "Taxable", "Include Tax", "PPh", "Tax Date", "Tax Type"]);
+  });
+});
+
+describe("baris total template client", () => {
+  const m = { "Customer No": "customerNo", Date: "transDate", "Down Payment": "dpAmount" };
+  test("baris 'TOTAL KESELURUHAN' tanpa Customer No dilewati; baris data tidak", () => {
+    expect(isSalesDownPaymentTotalRow({ Date: "TOTAL KESELURUHAN", "Down Payment": 100000 }, m)).toBe(true);
+    expect(isSalesDownPaymentTotalRow({ Date: "total keseluruhan", "Down Payment": 5 }, m)).toBe(true);
+    expect(isSalesDownPaymentTotalRow({ Date: "23/12/2026", "Customer No": "C1", "Down Payment": 100000 }, m)).toBe(false);
+    expect(isSalesDownPaymentTotalRow({ Date: "TOTAL", "Customer No": "C1", "Down Payment": 1 }, m)).toBe(false);
+    expect(isSalesDownPaymentTotalRow({ Date: "23/12/2026", "Down Payment": 100000 }, m)).toBe(false);
   });
 });

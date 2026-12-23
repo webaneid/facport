@@ -6,6 +6,7 @@ import { db } from "../lib/db";
 import { user as userTable, roles, userRoles, plans, subscriptions, importBatches, importBatchRows } from "../db/schema";
 import { salesDownPaymentImportRoute } from "./sales-down-payment-import.route";
 import { generateTemplateBuffer } from "../lib/excel";
+import * as XLSX from "xlsx";
 import { createTestDataUsaha } from "../lib/test-fixtures";
 
 // § Fase 244 — Sales Down Payment (create-down-payment.do). Pola sama sales-order-close-import.route.test.ts.
@@ -90,6 +91,29 @@ describe("Fase 244 — gerbang akses", () => {
 });
 
 describe("Fase 244 — unggah, daftar, kepemilikan, konfirmasi", () => {
+  test("baris 'TOTAL KESELURUHAN' di template client dilewati saat unggah (bukan baris data)", async () => {
+    const owner = await createProvisionedUser(`sdp-total-${runId}@test.local`);
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["Date", "Customer No", "Down Payment"],
+      ["23/12/2026", "C1", 100000],
+      ["23/12/2026", "C2", 200000],
+      ["TOTAL KESELURUHAN", "", 300000],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "Input Manual");
+    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "uang-muka.xlsx");
+    const res = await testApp.handle(new Request(`${base}/upload`, { method: "POST", headers: { cookie: owner.cookie }, body: form }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { batchId: string; totalRows: number };
+    expect(body.totalRows).toBe(2);
+    const [batch] = await db.select().from(importBatches).where(eq(importBatches.id, body.batchId));
+    expect(batch!.totalRows).toBe(2);
+    const stored = await db.select().from(importBatchRows).where(eq(importBatchRows.batchId, body.batchId));
+    expect(stored.length).toBe(2);
+  });
+
   test("unggah → batch modul sales_down_payment + saran pemetaan", async () => {
     const owner = await createProvisionedUser(`sdp-upload-${runId}@test.local`);
     const res = await testApp.handle(
