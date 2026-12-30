@@ -1,3 +1,9 @@
+## <small>2.60.1 (2026-12-30)</small>
+
+* chore: rilis upgrade resend ([93a3130](https://github.com/webaneid/facport/commit/93a3130))
+* fix(api): upgrade resend 4.8.0 ke 6.51.2 ([66b563f](https://github.com/webaneid/facport/commit/66b563f))
+* docs: Fase 244 selesai (live v2.59.0 + v2.60.0), lessons-learned: kesimpulan 'diabaikan' keliru + sc ([cb4841e](https://github.com/webaneid/facport/commit/cb4841e))
+
 ## 2.60.0 (2026-12-23)
 
 * chore: rilis Sales Down Payment — Tax Type (CTAS_) + Tax Transaction, runbook deploy query baku ([e087018](https://github.com/webaneid/facport/commit/e087018))
